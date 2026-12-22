@@ -257,7 +257,10 @@ void Mfj998StationServer::applyToTuner()
     for (const auto& other : m_clients) {  // anyone's transmission counts
         tx = tx || (other->ready && other->known && other->tx && fresh(other->stateMs));
     }
-    m_tuner->setTransmitting(tx);
+    if (tx != m_txSent) {  // on a change only: the engine times the carrier from it
+        m_txSent = tx;
+        m_tuner->setTransmitting(tx);
+    }
     m_tuner->setRadioTune(!held && c->tune);
     m_tuner->setTuneAllowed(c && c->allowTune);
     m_tuner->setControlAllowed(c && c->allowControl);

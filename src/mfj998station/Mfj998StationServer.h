@@ -81,6 +81,7 @@ private:
     QTimer m_tick;
     QTimer m_statusTimer;
     std::vector<std::unique_ptr<Client>> m_clients;
+    bool m_txSent = true;  // what the engine was last told
     bool m_held = true;  // no usable radio state: the tuner gets nothing
     const Client* m_lastController = nullptr;
 };
