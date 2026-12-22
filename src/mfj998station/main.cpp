@@ -187,6 +187,9 @@ int main(int argc, char** argv)
     QCoreApplication::setApplicationName(QStringLiteral("mfj998-station"));
     keepConsoleRunning();
 
+    // On Windows the parser shows a message box when there is no console window (a
+    // service, a scheduled task, CI), and nobody is there to close it.
+    qputenv("QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES", "1");
     QCommandLineParser args;
     args.setApplicationDescription(QStringLiteral("Lets AetherSDR use an MFJ-998 at this computer over a private network."));
     args.addHelpOption();

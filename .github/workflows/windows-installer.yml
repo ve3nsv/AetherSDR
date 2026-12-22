@@ -408,7 +408,7 @@ jobs:
         # never packages or runs — wasted time, and their links contend with the
         # whisper-heavy app link on the 16 GB runner (same starvation we hit in
         # check-windows). Narrowing removes that risk too.
-        run: cmake --build build -j 2 --target AetherSDR aether-dv-waveform AetherSDRUpdater mfj998-station
+        run: cmake --build build -j 2 --target AetherSDR aether-dv-waveform AetherSDRUpdater
 
       - name: Deploy Qt
         run: |
@@ -512,25 +512,6 @@ jobs:
       # never reaches the ZIP, the installer, the MSIX or the release.
       - name: Verify deploy payload is self-contained
         run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\check-deploy-dependencies.ps1 -DeployDir deploy
-
-      # The MFJ-998 station program is its own small download, not part of the
-      # AetherSDR package (docs/mfj998-station-design.md).
-      - name: Package the MFJ-998 station program
-        run: |
-          mkdir station
-          copy build\mfj998-station.exe station\
-          copy tools\mfj998\STATION-README.txt station\README.txt
-          windeployqt station\mfj998-station.exe --release --no-translations --no-system-d3d-compiler
-          Copy-Item installer-runtime\msvcp140*.dll, installer-runtime\vcruntime140*.dll station\ -Force
-          & station\mfj998-station.exe --help
-          if ($LASTEXITCODE -ne 0) { throw "mfj998-station.exe does not start" }
-
-      - name: Upload the MFJ-998 station program
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: MFJ998-Station-Windows-x64
-          path: station
-          if-no-files-found: error
 
       # The staging step above is a hard gate: it verifies every deployed Qt
       # DLL/plugin has its same-named PDB before removing symbols from deploy/.

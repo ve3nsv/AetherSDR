@@ -2175,16 +2175,7 @@ target_link_libraries(aetherd PRIVATE
 # sources, not aethercore, so the package is small.
 # docs/mfj998-station-design.md
 if(Qt6SerialPort_FOUND)
-    add_executable(mfj998-station
-        src/mfj998station/main.cpp
-        src/mfj998station/Mfj998StationServer.cpp
-        src/core/Mfj998Connection.cpp
-        src/core/Mfj998Protocol.cpp
-        src/core/Mfj998Station.cpp
-    )
-    target_include_directories(mfj998-station PRIVATE src src/core)
-    target_compile_definitions(mfj998-station PRIVATE HAVE_SERIALPORT)
-    target_link_libraries(mfj998-station PRIVATE Qt6::Core Qt6::Network Qt6::SerialPort)
+    add_subdirectory(src/mfj998station)
 endif()
 
 if(WIN32)
