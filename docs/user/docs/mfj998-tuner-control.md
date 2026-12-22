@@ -34,6 +34,16 @@ AetherSDR never keys the radio for the tuner. **TUNE** asks the tuner to tune on
    - **Allow control writes** (off by default): enables the L and C steps, the capacitor side, **BYPASS** / **RESTORE**, antenna, amplifier relay, AUTO / SEMI, StickyTune and **STORE**. With control writes off, AetherSDR writes nothing to the tuner.
 4. The **MFJ** button appears in the applet bar, under **Transmit**, while the port is open.
 
+### A tuner at another location
+
+The **Network** connection type uses a small program, `mfj998-station`, on the computer the tuner is plugged into. A ser2net adapter does not work: the tuner's timing is too short for a network.
+
+1. Disconnect the MFJ-998 in any AetherSDR on that computer, then start `mfj998-station` there. Choose the serial port and the address: Tailscale for use away from home. It then shows an address, a port and an access code.
+2. In AetherSDR, set **Connection Type** to **Network**, enter the address and port, type the code under **Station access code**, and press **Connect**.
+3. Connect AetherSDR to the radio. The keys stay dimmed until then, because the station sends the tuner nothing until it knows whether the radio is transmitting.
+
+The first AetherSDR to connect operates the tuner and any others only watch. If the network stalls, a press is refused, not carried out later. Never forward the port on a router: the link is not encrypted, so use a VPN such as Tailscale.
+
 ## Using the applet
 
 **PWR** shows the tuner's forward power, moving like AetherSDR's other meters, and a white marker holds the highest reading of the last few seconds. After you unkey it shows **S.PK**, the highest reading of that over, with the average beneath. The tuner reports a smoothed value a few times a second, so **S.PK** is a sampled peak, not a PEP reading. The tuner reports up to 1600 W, the top of its scale; from 1000 W it reports whole watts.

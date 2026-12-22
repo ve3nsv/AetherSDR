@@ -10,7 +10,8 @@ class QObject;
 
 namespace AetherSDR {
 
-// Desktop Keychain adapter for the three direct 4O3A accessory connections.
+// Desktop Keychain adapter for the three direct 4O3A accessory connections and
+// the MFJ-998 station program.
 // This stays in the UI shell: the engine owns the handshake, while the desktop
 // owns OS credential access. Never persisted in AppSettings configuration;
 // without QtKeychain the codes stay in its session vault.

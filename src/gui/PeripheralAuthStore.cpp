@@ -26,7 +26,8 @@ Q_LOGGING_CATEGORY(lcPeripheralAuth, "aether.peripheral.auth")
 constexpr const char* kService = "AetherSDR";
 #endif
 constexpr const char* kKeys[] = {
-    "tgxl_auth_code", "pgxl_auth_code", "antenna_genius_auth_code"
+    "tgxl_auth_code", "pgxl_auth_code", "antenna_genius_auth_code",
+    "mfj998_station_code"
 };
 
 struct PendingLoad {
@@ -59,7 +60,7 @@ struct Entry {
     quint64 saveRevision{0};
 #endif
 };
-std::array<Entry, 3> g_entries;
+std::array<Entry, 4> g_entries;
 #ifdef HAVE_KEYCHAIN
 bool backendUnavailable(QKeychain::Error error)
 {

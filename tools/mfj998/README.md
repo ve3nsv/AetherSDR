@@ -9,7 +9,7 @@ Developer tools for `src/core/Mfj998Connection` (Linux or macOS; they use a pty)
   05 01 bypass toggle, 02 / 03 / 04 steps, reads 10 40-43, 11 00-06, 11 14,
   11 16 and 11 80 (answered 11 81 42 25, 14.225 MHz), and tune 06 01.
   `python3 -I mock_tuner.py $PWD/tty0 rx.log <mode> [seconds]`. Modes:
-  - idle; rfawake (RF from 0.3 s, 9.5 W reports); rfhigh (90 W from 3 s); rflow (3 W from 3 s); rfampoff (9.5 W from 3 s, amplifier relay off); rfbadswr (SWR 3.5); rflate / rflatemute (RF from 3 s; the
+  - idle; rfawake (RF from 0.3 s, 9.5 W reports); rfhigh (90 W from 3 s); rflow (3 W from 3 s); rfampoff (9.5 W from 3 s, amplifier relay off); rfbadswr (SWR 3.5); rflate / rflatemute (RF from 3 s; rflater: from 8 s; the
     latter loses the first on-air write); ssb; ffzero;
   - mutestep (the first step is carried out, its reply lost); mute30
     (STORE gets no answer); tunemute (tune requests get no answer);
@@ -69,3 +69,10 @@ QT_LOGGING_RULES="aether.mfj998.info=true" /tmp/mfj998_harness $PWD/tty0 idle
   main thread for comparison. With 200 ms stalls every 230 ms (antswap,
   idle+slow): main - nothing read, ANT 1 refused busy; thread - ANT 2 and
   back to ANT 1, each read back.
+- `station_harness.cpp`: end to end for the network station
+  (docs/mfj998-station-design.md): `Mfj998Link`, a relay that can stall, the
+  real `mfj998-station` program and `mock_tuner.py`. Build it like the harness
+  above, with `Mfj998Link`, `Mfj998Station`, `Mfj998StationClient`, their moc
+  files and Qt6Network added.
+  `mfj998_station_harness <mfj998-station> <mock_tuner.py> <empty dir> <control|tune>`.
+- `STATION-README.txt`: goes into the station program's Windows package.

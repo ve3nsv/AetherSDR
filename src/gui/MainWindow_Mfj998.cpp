@@ -7,6 +7,7 @@
 
 #include "AppletPanel.h"
 #include "Mfj998Applet.h"
+#include "PeripheralAuthStore.h"
 #include "core/Mfj998Settings.h"
 #include "models/RadioModel.h"
 #include "models/TransmitModel.h"
@@ -40,6 +41,14 @@ void MainWindow::wireMfj998()
     connect(&m_radioModel.transmitModel(), &TransmitModel::tuneChanged,
             &m_mfj998Conn, &Mfj998Link::setRadioTune);
     m_mfj998Conn.setRadioTune(m_radioModel.transmitModel().isTuning());
+    // A tuner behind the station program gets nothing until this is true.
+    connect(&m_radioModel, &RadioModel::connectionStateChanged, &m_mfj998Conn, &Mfj998Link::setRadioConnected);
+    m_mfj998Conn.setRadioConnected(m_radioModel.isConnected());
+    connect(&m_mfj998Conn, &Mfj998Link::stationCodeAccepted, this,
+            [this](const QString& host, quint16 port, const QString& code) {
+        PeripheralAuthStore::save(PeripheralAuthStore::Device::Mfj998Station,
+                                  PeripheralAuthStore::configuredEndpoint(host, port), code, this);
+    });
 
     // Requests go to the tuner's thread; a refusal comes back as a signal.
     connect(&m_mfj998Conn, &Mfj998Link::refused, applet, &Mfj998Applet::showRefusal);
@@ -94,8 +103,19 @@ void MainWindow::wireMfj998()
     const Mfj998Settings settings = Mfj998Settings::load();
     settings.applyTo(m_mfj998Conn);
     applet->setSnapshot(m_mfj998Conn.snapshot());
-    if (!settings.serialPort.isEmpty()
-        && PeripheralSettings::autoConnect(QString::fromLatin1(Mfj998Settings::kAutoConnectId))) {
+    if (!PeripheralSettings::autoConnect(QString::fromLatin1(Mfj998Settings::kAutoConnectId))) {
+        return;
+    }
+    if (settings.network && !settings.stationHost.isEmpty()) {
+        PeripheralAuthStore::load(PeripheralAuthStore::Device::Mfj998Station,
+            PeripheralAuthStore::configuredEndpoint(settings.stationHost, settings.stationPort), this,
+            [this, settings](const PeripheralAuthStore::LoadResult& saved) {
+                // Setup may have connected while the credential store was asked.
+                if (!m_mfj998Conn.isOpen() && !m_mfj998Conn.isConnecting()) {
+                    m_mfj998Conn.openStation(settings.stationHost, settings.stationPort, saved.code);
+                }
+            });
+    } else if (!settings.network && !settings.serialPort.isEmpty()) {
         m_mfj998Conn.open(settings.serialPort);
     }
 }

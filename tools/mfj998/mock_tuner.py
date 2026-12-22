@@ -39,7 +39,7 @@ RL = 0.39 if SLOW else 0.035
 buf=b""; last=None; awake=False; t0=time.time()
 once=set()
 sentrf=False
-rf_at = {"rfawake":0.3, "rfhigh":3.0, "rflow":3.0, "rfampoff":3.0, "rfbadswr":0.3, "mute30":3.0, "rflate":3.0, "rflatemute":3.0, "tunemute":3.0, "jump":0.3, "peak":0.3}.get(mode)
+rf_at = {"rfawake":0.3, "rfhigh":3.0, "rflow":3.0, "rfampoff":3.0, "rfbadswr":0.3, "mute30":3.0, "rflate":3.0, "rflater":8.0, "rflatemute":3.0, "tunemute":3.0, "jump":0.3, "peak":0.3}.get(mode)
 rf = False
 muted = False
 sentk=-1
@@ -70,7 +70,7 @@ while time.time()-t0 < runfor:
         os.write(m,bytes([0xFF,0x09,0x00,0x00,0x50,flags()])); next_rec=t+0.2   # 90 W
     if rf and t >= next_rec and mode == "rflow":
         os.write(m,bytes([0xFF,0x00,0x30,0x00,0x01,flags()])); next_rec=t+0.2   # 3 W
-    if rf and t >= next_rec and mode in ("rfawake","rflate","rflatemute","autotune","tunemute","jump","peak","rfbadswr","mute30","rfampoff"):
+    if rf and t >= next_rec and mode in ("rfawake","rflate","rflater","rflatemute","autotune","tunemute","jump","peak","rfbadswr","mute30","rfampoff"):
         os.write(m,bytes([0xFF,0x00,0x95,0x00,0x05,flags()])); next_rec=t+0.2   # 9.5 W
     if rf and t >= next_rec and mode in ("burst","badburst"):
         # 3.8 W, under AUTO's 5 W: the tuner stays bypassed.

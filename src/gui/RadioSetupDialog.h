@@ -302,6 +302,7 @@ private:
     Kxpa100Model* m_kxpa100{nullptr};
     MicrohamTrioModel* m_trio{nullptr};
     Mfj998Link* m_mfj998{nullptr};
+    QLineEdit* m_mfj998Code{nullptr};  // the station's access code, in the MFJ-998 options
     QTreeWidget* m_navigation{nullptr};
     QStackedWidget* m_pages{nullptr};
     QLabel* m_pageTitle{nullptr};

@@ -117,7 +117,6 @@ struct PeripheralDeviceUi {
     Kind kind{Kind::AuthNetwork};
     int defaultPort{0};
     bool radioRelay{false};        // TGXL and PGXL can also be reached through the radio
-    bool serialOnly{false};        // a serial row with no Network choice (MFJ-998)
     bool isShackSwitch{false};     // shares the Antenna Genius model
     bool sharedAgModel{false};     // Antenna Genius and ShackSwitch
 
@@ -1078,9 +1077,7 @@ void RadioSetupDialog::buildSerialNetworkDevice(PeripheralDeviceUi& ui, QWidget*
 #ifdef HAVE_SERIALPORT
     ui.modeCombo->addItem("Serial", "Serial");
 #endif
-    if (!ui.serialOnly) {
-        ui.modeCombo->addItem("Network", "Network");
-    }
+    ui.modeCombo->addItem("Network", "Network");
     if (ui.connectRadioCable) {
         ui.modeCombo->addItem(tr("Radio USB"), "Radio");
     }
@@ -1627,6 +1624,23 @@ void RadioSetupDialog::buildMfj998Options(PeripheralDeviceUi& ui)
            "Receive only, except store, and the L / C steps during the radio's TUNE carrier under 20 W."),
         saved.allowControl, [](Mfj998Settings& s, bool on) { s.allowControl = on; });
     control->setObjectName(QStringLiteral("mfj998AllowControl"));
+
+    auto* codeRow = new QHBoxLayout;
+    auto* codeLabel = new QLabel(tr("Station access code (Network)"), box);
+    m_mfj998Code = new QLineEdit(box);
+    m_mfj998Code->setObjectName(QStringLiteral("mfj998StationCode"));
+    m_mfj998Code->setProperty("aetherSensitiveValue", true);
+    m_mfj998Code->setEchoMode(QLineEdit::Password);
+    m_mfj998Code->setPlaceholderText(tr("Blank: use the saved code"));
+    m_mfj998Code->setAccessibleName(tr("MFJ-998 station access code"));
+    const QString codeHelp = tr("Shown by the station program when it starts. Type it with its dashes, then press Connect. "
+                                "It is saved after the station accepts it.");
+    m_mfj998Code->setToolTip(codeHelp);
+    m_mfj998Code->setAccessibleDescription(codeHelp);
+    codeLabel->setBuddy(m_mfj998Code);
+    codeRow->addWidget(codeLabel);
+    codeRow->addWidget(m_mfj998Code, 1);
+    form->addLayout(codeRow);
 
     // The serial speed is fixed: 4800 8N1, the tuner's default.
     auto* serialLine = new QLabel(tr("Serial: 4800 baud, 8 data bits, no parity, 1 stop bit; DTR and RTS on. "
@@ -2963,27 +2977,44 @@ QWidget* RadioSetupDialog::buildPeripheralsTab()
         ui->afterRemoval = [this]() { m_rfkit->disconnect(); };
         buildRfkitDevice(*ui, detailStack, refresh);
     }
-#ifdef HAVE_SERIALPORT
     if (m_mfj998) {
-        // MFJ-998 IntelliTuner: serial only, fixed at 4800 8N1,
-        // independent of any amplifier.
+        // MFJ-998 IntelliTuner, independent of any amplifier: a serial port at
+        // 4800 8N1, or the station program (docs/mfj998-station-design.md). Not
+        // ser2net: the tuner's 30-80 ms window does not survive a network.
         auto ui = serialDevice(QString::fromLatin1(Mfj998Settings::kAutoConnectId), tr("MFJ-998 IntelliTuner"),
-            QStringLiteral("MFJ-998 tuner"), QString::fromLatin1(Mfj998Settings::kGroup), 0,
-            QStringLiteral("4800 8N1"), QString(), QString(), QString());
-        ui->serialOnly = true;
+            QStringLiteral("MFJ-998 tuner"), QString::fromLatin1(Mfj998Settings::kGroup), Mfj998Station::kDefaultPort,
+            QStringLiteral("4800 8N1"), tr("station computer \u2014 e.g. 100.101.102.103"),
+            tr("Address of the computer that runs the MFJ-998 station program"),
+            tr("Network mode needs the mfj998-station program running on the computer the tuner is plugged into. "
+               "A ser2net or other serial-to-network adapter does not work: the tuner's timing is too short for a network."));
         ui->isConnected = [this]() { return m_mfj998->isOpen(); };
         ui->disconnectNow = [this]() { m_mfj998->close(); };
-        ui->connectNetwork = [](const QString&, quint16) {};
+        ui->isConnecting = [this]() { return m_mfj998->isConnecting(); };
+        ui->connectNetwork = [this](const QString& host, quint16 port) {
+            Mfj998Settings::load().applyTo(*m_mfj998);
+            const QString typed = m_mfj998Code ? m_mfj998Code->text().trimmed() : QString();
+            if (!typed.isEmpty()) {
+                m_mfj998->openStation(host, port, typed);  // kept once the station accepts it
+                return;
+            }
+            PeripheralAuthStore::load(PeripheralAuthStore::Device::Mfj998Station,
+                PeripheralAuthStore::configuredEndpoint(host, port), this,
+                [this, host, port](const PeripheralAuthStore::LoadResult& saved) {
+                    m_mfj998->openStation(host, port, saved.code);
+                });
+        };
         ui->connectSerial = [this](const QString& port) {
             Mfj998Settings::load().applyTo(*m_mfj998);
             m_mfj998->open(port);
         };
         ui->description = [this]() { return m_mfj998->description(); };
-        ui->afterRemoval = [this]() { m_mfj998->close(); };
+        ui->afterRemoval = [this]() {
+            m_mfj998->close();
+            PeripheralAuthStore::clear(PeripheralAuthStore::Device::Mfj998Station, this, {});
+        };
         buildSerialNetworkDevice(*ui, detailStack, refresh, serialReseeds);
         buildMfj998Options(*ui);
     }
-#endif
     if (m_trio) {
         // microHAM Trio antenna switch: read-only, changes nothing on it
         // (docs/peripherals-settings-ui.md).

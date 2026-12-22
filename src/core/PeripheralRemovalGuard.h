@@ -10,7 +10,7 @@ namespace AetherSDR {
 // owns the guard so destroying Setup cannot permit a reconnect mid-delete.
 class PeripheralRemovalGuard {
 public:
-    enum class Device { Tgxl, Pgxl, AntennaGenius };
+    enum class Device { Tgxl, Pgxl, AntennaGenius, Mfj998Station };
 
     explicit PeripheralRemovalGuard(Device device) : m_device(device)
     {
@@ -30,7 +30,7 @@ public:
 
 private:
     Device m_device;
-    inline static std::array<unsigned, 3> s_pending{};
+    inline static std::array<unsigned, 4> s_pending{};
 };
 
 } // namespace AetherSDR

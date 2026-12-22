@@ -374,6 +374,16 @@ QString Mfj998Applet::refusalText(const QString& reason) const
     if (reason == QLatin1String("offline")) {
         return tr("The tuner is not connected.");
     }
+    if (reason == QLatin1String("viewonly")) {
+        return tr("View only: another AetherSDR is operating the tuner through the station program. "
+                  "The keys come back when it disconnects.");
+    }
+    if (reason == QLatin1String("radiounknown")) {
+        return tr("Connect AetherSDR to the radio first: the station sends the tuner nothing until it knows whether the radio is transmitting.");
+    }
+    if (reason == QLatin1String("linkslow") || reason == QLatin1String("late")) {
+        return tr("The network to the station is slow or stalled, so this was not done and will not be done later. Check the tuner's state, then press again.");
+    }
     if (reason == QLatin1String("tuning")) {
         return tr("The tuner is tuning.");
     }
@@ -691,6 +701,8 @@ void Mfj998Applet::refresh()
     QString common;
     if (!connected) {
         common = refusalText(QStringLiteral("offline"));
+    } else if (const QString hold = s.value("linkHold").toString(); !hold.isEmpty()) {
+        common = refusalText(hold);  // a station on the network: see Mfj998StationClient
     } else if (tuning) {
         common = refusalText(QStringLiteral("tuning"));
     }

@@ -803,6 +803,18 @@
   "split": "",
   "confidence": "high"
  },
+ "core/Mfj998Station.h": {
+  "tag": "peripheral(mfj998)",
+  "note": "Message format, limits and access-code proof of the link between AetherSDR and the MFJ-998 station program (docs/mfj998-station-design.md). AetherSDR's own accessory protocol, not radio-family wire; NOT behind the IRadioBackend radio seam.",
+  "split": "",
+  "confidence": "high"
+ },
+ "core/Mfj998StationClient.h": {
+  "tag": "peripheral(mfj998)",
+  "note": "AetherSDR's end of the MFJ-998 station link: a TCP client that passes requests out and snapshots in, and tells the station whether the radio transmits. Peripheral accessory transport; NOT behind the IRadioBackend radio seam.",
+  "split": "",
+  "confidence": "high"
+ },
  "core/RttyDecoder.h": {
   "tag": "universal",
   "note": "Radio-agnostic RTTY (Baudot) DSP decoder over generic 24 kHz PCM; engine-side digital-mode decode feature.",

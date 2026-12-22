@@ -7332,6 +7332,14 @@ target_include_directories(mfj998_protocol_test PRIVATE src)
 target_link_libraries(mfj998_protocol_test PRIVATE Qt6::Core)
 add_test(NAME mfj998_protocol_test COMMAND mfj998_protocol_test)
 
+add_executable(mfj998_station_wire_test
+    tests/mfj998_station_wire_test.cpp
+    src/core/Mfj998Station.cpp
+)
+target_include_directories(mfj998_station_wire_test PRIVATE src)
+target_link_libraries(mfj998_station_wire_test PRIVATE Qt6::Core)
+add_test(NAME mfj998_station_wire_test COMMAND mfj998_station_wire_test)
+
 # Mfj998Connection against a scripted tuner on an injected QIODevice (no
 # socket or pty): RFC #8030's conditions, every refusal, no command sent twice.
 # Runs in real time (the tuner's wake and reply timing), about three minutes.

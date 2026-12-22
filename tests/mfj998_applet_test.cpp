@@ -482,6 +482,15 @@ int main(int argc, char** argv)
     report("refusal text: steps outside the radio's TUNE carrier", label(applet, "Why the tuner refused")->text().contains("TUNE carrier"));
     applet->showRefusal(QStringLiteral("storebypass"));
     report("refusal text: STORE at C 0 / L 0", label(applet, "Why the tuner refused")->text().contains("bypass"));
+    for (const char* reason : { "viewonly", "radiounknown", "linkslow", "late" }) {
+        applet->showRefusal(QString::fromLatin1(reason));  // the network station's own
+        report("refusal text: a sentence, not a code", label(applet, "Why the tuner refused")->text() != QLatin1String(reason));
+    }
+    QJsonObject watching = json(kIdle);
+    watching["linkHold"] = QStringLiteral("viewonly");
+    applet->setSnapshot(watching);
+    report("view only: L up dimmed with the reason", !key(applet, "Inductance up one step")->isEnabled()
+           && key(applet, "Inductance up one step")->toolTip().contains("another AetherSDR"));
 
     std::printf("%s\n", g_failed ? "FAILED" : "ALL PASSED");
     return g_failed ? 1 : 0;
