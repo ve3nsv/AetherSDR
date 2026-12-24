@@ -98,17 +98,19 @@ The MFJ-998 manual says the Amplifier Bypass Control "MUST be used when implemen
 - Turning StickyTune on is refused while the amplifier relay is off, for the same reason.
 - These are refused until AetherSDR has read the tuner's AUTO / SEMI and amplifier relay settings.
 
+The **AMP**, **AUTO / SEMI** and **STICKY** keys are dimmed while one of these applies, with the reason in the tooltip. **STORE** is dimmed the same way while the tuner is bypassed or C and L both read 0.
+
 Changing the amplifier relay turns the tuner's StickyTune off (manual); press **STICKY** to turn it back on. AetherSDR reads StickyTune right after every amplifier relay change, so **STICKY** shows the new setting at once.
 
 ### Bypass and restore
 
-One key does both. It reads **BYPASS** while the tuner reports the matching network in, and **RESTORE** while it reports it bypassed.
+One key does both. It reads **BYPASS** while the tuner reports the matching network in, and **RESTORE** while it reports it bypassed and AetherSDR holds a snapshot from its own **BYPASS**. With no snapshot it reads **BYPASSED** and is dimmed: the tuner is at L 0 / C 0, as after a tune that needed no L or C or a bypass from its front panel, and there is no earlier match to restore. Tune, or step L or C, to bring the network in.
 
 **BYPASS** uses the tuner's own bypass toggle. First it reads the network state, C, L, the capacitor side and the antenna and keeps them as a snapshot. Then it sends the toggle once and reads the network, C, L and side again. The bypass counts only when the tuner reports the network bypassed with C and L at 0; the line under the keys then shows the snapshot with "RESTORE available".
 
 **RESTORE** sends the same toggle once more. The tuner puts back the match it had before the bypass, even one that was never stored. AetherSDR reads the network, C, L and side again and compares them with the snapshot.
 
-RESTORE is offered only after a bypass made and verified by AetherSDR in this session. It is no longer offered, though the snapshot stays on screen with the reason, after any of these: a tune (yours, AUTO's or the front panel's), the network read or reported engaged by anything other than RESTORE (a settings change, an L or C step, a memory recall or the front panel), an antenna change, a power report that cannot be read, or the tuner disconnecting. RF on its own does not end it: a carrier only blocks the keys while it is on. A carrier under 5 W leaves the tuner bypassed; at 5 W or more, AUTO tunes and RESTORE ends. If RESTORE is stopped before its toggle was sent, it stays available. A bypass from the tuner's front panel has no snapshot, so the key then reads **RESTORE** and is dimmed. AetherSDR never steps relays to rebuild a match.
+RESTORE is offered only after a bypass made and verified by AetherSDR in this session. It is no longer offered, though the snapshot stays on screen with the reason, after any of these: a tune (yours, AUTO's or the front panel's), the network read or reported engaged by anything other than RESTORE (a settings change, an L or C step, a memory recall or the front panel), an antenna change, a power report that cannot be read, or the tuner disconnecting. RF on its own does not end it: a carrier only blocks the keys while it is on. A carrier under 5 W leaves the tuner bypassed; at 5 W or more, AUTO tunes and RESTORE ends. If RESTORE is stopped before its toggle was sent, it stays available. A bypass from the tuner's front panel has no snapshot, so the key then reads **BYPASSED** and is dimmed. AetherSDR never steps relays to rebuild a match.
 
 The toggle is never sent again by AetherSDR. If its answer is lost, the reads that follow decide what happened.
 
@@ -148,7 +150,7 @@ Every command follows a wake byte, with the timing measured on the station:
 | Allow TUNE | off | `Mfj998 → AllowTune` |
 | Allow control writes | off | `Mfj998 → AllowControl` |
 
-Log messages are in the **MFJ-998 Tuner** category (`aether.mfj998`): the tuner's firmware version and power-report setting (once each time it connects), reads, each write and its read-back, the bypass snapshot and why RESTORE stopped being offered, refusals, anything unexpected from the tuner, wakes the tuner did not answer, frames the program sent late or did not send because the moment after the wake had passed, reads sent again, and one line per over.
+Log messages are in the **MFJ-998 Tuner** category (`aether.mfj998`): the tuner's firmware version and power-report setting (once each time it connects), each change of its StickyTune setting, reads, each write and its read-back, the bypass snapshot and why RESTORE stopped being offered, refusals, anything unexpected from the tuner, wakes the tuner did not answer, frames the program sent late or did not send because the moment after the wake had passed, reads sent again, and one line per over.
 
 ## Troubleshooting
 
@@ -180,9 +182,9 @@ If the tuner sends too few power reports while keyed, its power-report setting i
 
 The radio's **TUNE** carrier has been on for 1.5 seconds and the tuner reports nothing. After a band or antenna change the match still in the tuner can be so far off that it detects no power (MFJ-998 manual). Unkey, press **BYPASS**, then tune. The message goes when the tuner sees power or is bypassed; AetherSDR never bypasses it for you. If the tuner still shows no power after **BYPASS**, check the cables.
 
-### RESTORE is dimmed
+### The key reads BYPASSED, or RESTORE is dimmed
 
-No bypass was made by AetherSDR in this session, or something happened since it: the tooltip and the snapshot line say what. Step L and C by hand or let the tuner tune.
+**BYPASSED**: the tuner is at L 0 / C 0 and AetherSDR made no bypass in this session, so there is nothing to restore. Nothing is stuck: tune, or step L or C. **RESTORE** dimmed: something happened since the bypass; the tooltip and the snapshot line say what. Step L and C by hand or let the tuner tune.
 
 ### RESTORE reports a different value
 

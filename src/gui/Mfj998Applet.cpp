@@ -446,8 +446,8 @@ QString Mfj998Applet::refusalText(const QString& reason) const
         return tr("STORE: this setting reads SWR over 3.0 on this carrier; the tuner will not store it (MFJ-998 manual).");
     }
     if (reason == QLatin1String("storebypass")) {
-        return tr("STORE: the tuner is bypassed (or C and L both read 0). The tuner would store the bypass as a match over the memory for "
-                  "this frequency.");
+        return tr("STORE: the tuner is bypassed (or C and L both read 0), so there is no match to store. The tuner would store the "
+                  "bypass as a match over the memory for this frequency.");
     }
     if (reason == QLatin1String("powerunknown")) {
         return tr("Power on the line is not known: the tuner has not reported power in the last second.");
@@ -466,7 +466,8 @@ QString Mfj998Applet::refusalText(const QString& reason) const
         return tr("Already bypassed: nothing to do.");
     }
     if (reason == QLatin1String("nosnapshot")) {
-        return tr("No BYPASS from AetherSDR this session, so there is nothing to restore. Use TUNE or the L / C keys.");
+        return tr("The tuner is at L 0 / C 0 (bypassed) and there is no earlier match to restore. Press TUNE on the radio's "
+                  "TUNE carrier, or step L or C, to bring the network in.");
     }
     if (reason == QLatin1String("restoreinvalid")) {
         const QString why = m_snap.value("bypassSnapshot").toObject().value("blockedBy").toString();
@@ -762,7 +763,15 @@ void Mfj998Applet::refresh()
                                     "bit 3 %2 (follows the amplifier relay setting; TUNE and AUTO are refused while it is clear).")
                                      .arg(ampFlags.value("bit2").toBool() ? tr("set") : tr("clear"),
                                           ampFlags.value("bit3").toBool() ? tr("set") : tr("clear"));
-    enableWithReason(m_ampRelay, rx, tr("The tuner's amplifier relay. Receive only."));
+    // What the connection refuses anyway (AUTO never with the relay off).
+    const QString modeNow = lc.value("mode").toString();
+    const bool relayOn = relayKnown && lc.value("ampRelay").toBool();
+    enableWithReason(m_ampRelay, !rx.isEmpty() ? rx
+            : !relayOn ? QString()
+            : modeNow.isEmpty() ? refusalText(QStringLiteral("modeunknown"))
+            : modeNow != QLatin1String("semi") ? refusalText(QStringLiteral("ampoffauto"))
+                                               : QString(),
+        tr("The tuner's amplifier relay. Receive only."));
     if (ampHeld) {
         m_ampRelay->setToolTip(tr("The relay setting is on, but the tuner reports the amplifier held off. It does this while "
                                   "tuning and when the SWR is over its Amp Bypass SWR setting (MFJ-998 manual; default 2.0). "
@@ -773,7 +782,12 @@ void Mfj998Applet::refresh()
     m_ampRelay->setAccessibleDescription(m_ampRelay->toolTip());
     const QString mode = lc.value("mode").toString();
     m_mode->setText(mode == QLatin1String("semi") ? tr("SEMI") : mode == QLatin1String("auto") ? tr("AUTO") : tr("MODE —"));
-    enableWithReason(m_mode, rx, tr("Switch between AUTO and SEMI tuning. Receive only."));
+    enableWithReason(m_mode, !rx.isEmpty() ? rx
+            : mode != QLatin1String("semi") ? QString()
+            : !relayKnown ? refusalText(QStringLiteral("ampunknown"))
+            : !relayOn ? refusalText(QStringLiteral("autoampoff"))
+                       : QString(),
+        tr("Switch between AUTO and SEMI tuning. Receive only."));
     const bool stickyKnown = s.contains("stickyTune");
     const bool stickyOffer = stickyKnown && !s.value("stickyTune").toBool();  // a press would turn it on
     enableWithReason(m_sticky, !rx.isEmpty() ? rx
@@ -782,7 +796,9 @@ void Mfj998Applet::refresh()
                                                             : QString(),
         tr("Switch the tuner's StickyTune (read with 11 05). While it is on, the tuner tunes at every key-down of 5 W or more, "
            "in AUTO and SEMI. Receive only."));
-    enableWithReason(m_store, ctl, tr("Store L and C in the tuner's memory for this frequency. The tuner does not store a setting over SWR 3.0."));
+    const QString storeBlocked = s.value("storeBlocked").toString();
+    enableWithReason(m_store, !ctl.isEmpty() || storeBlocked.isEmpty() ? ctl : refusalText(storeBlocked),
+        tr("Store L and C in the tuner's memory for this frequency. The tuner does not store a setting over SWR 3.0."));
     if (m_storeFlash == QLatin1String("good")) {
         m_store->setToolTip(tr("ACK'D: the tuner acknowledged STORE. Its memory cannot be read back, and it does not store a "
                                "setting over SWR 3.0: one beep from the tuner means the memory was overwritten."));
@@ -812,11 +828,14 @@ void Mfj998Applet::refresh()
               .arg(snap.value("cSide").toString() == QLatin1String("antenna") ? tr("ANT") : tr("TX"))
               .arg(snap.value("antenna").toInt());
     m_bypassRestore->setProperty("restore", bypassed);
-    m_bypassRestore->setText(bypassed ? QStringLiteral("RESTORE") : QStringLiteral("BYPASS"));
-    m_bypassRestore->setAccessibleName(bypassed ? tr("Restore the match from before BYPASS") : tr("Bypass the tuner"));
+    // RESTORE is named only with a snapshot to restore.
+    const bool nothingSaved = bypassed && snap.isEmpty();
+    m_bypassRestore->setText(nothingSaved ? QStringLiteral("BYPASSED") : bypassed ? QStringLiteral("RESTORE") : QStringLiteral("BYPASS"));
+    m_bypassRestore->setAccessibleName(nothingSaved ? tr("The tuner is bypassed") : bypassed ? tr("Restore the match from before BYPASS")
+                                                                                      : tr("Bypass the tuner"));
     if (bypassed) {
         QString why = rx;
-        if (why.isEmpty() && snap.isEmpty()) {
+        if (snap.isEmpty()) {
             why = refusalText(QStringLiteral("nosnapshot"));
         } else if (why.isEmpty() && !restoreOk) {
             why = refusalText(QStringLiteral("restoreinvalid"));

@@ -664,6 +664,10 @@ void Mfj998Connection::onReadyRead()
                 || st.antennaSel != before.antennaSel;
             const QString name = Mfj998::frameName(e.bytes);
             const bool swrChanged = st.swrTenths != before.swrTenths;
+            if (st.stickyTune != before.stickyTune) {
+                qCInfo(lcMfj998).noquote() << QStringLiteral("MFJ-998: StickyTune reads %1%2").arg(st.stickyTune ? "on" : "off",
+                    before.stickyTune < 0 ? "" : before.stickyTune ? " (was on)" : " (was off)");
+            }
             if (!lcFrame || lcChanged || swrChanged || Mfj998::isOutOfRange(e.bytes)) {
                 qCInfo(lcMfj998).noquote() << "MFJ-998:" << e.bytes.toHex(' ').toUpper()
                                            << (name.isEmpty() ? QStringLiteral("(unknown frame)") : name);
@@ -2048,6 +2052,12 @@ QJsonObject Mfj998Connection::snapshot() const
     o["port"] = m_portName;
     o["tuneAllowed"] = m_tuneAllowed;
     o["tuneReady"] = QString::fromLatin1(tuneReadiness());  // "" = the manual's TUNE conditions hold
+    // STORE would be refused whatever the power: the applet dims its key.
+    if (const Mfj998::Status& st = m_tracker.status(); st.capPf < 0 || st.indUh < 0) {
+        o["storeBlocked"] = QStringLiteral("lcunknown");
+    } else if (storeWouldSaveBypass()) {
+        o["storeBlocked"] = QStringLiteral("storebypass");
+    }
     o["readsEnabled"] = m_readsEnabled;
     o["controlAllowed"] = m_controlAllowed;
     if (!m_lastCommand.isEmpty()) {

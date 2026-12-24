@@ -218,6 +218,11 @@ int main(int argc, char** argv)
     // Relay setting on, permission bit clear (flags 18): held off.
     {
         QJsonObject o = json(kIdle);
+        {
+            QJsonObject semi = o["lc"].toObject();
+            semi["mode"] = QStringLiteral("semi");  // in AUTO the AMP key is dimmed
+            o["lc"] = semi;
+        }
         o["ampFlags"] = QJsonObject { { "bit2", false }, { "bit3", true } };
         QJsonObject t = o["lastTune"].toObject();
         t["raw"] = QStringLiteral("00 26");
@@ -422,10 +427,39 @@ int main(int argc, char** argv)
     save(&frame, "mfj998-bypass-invalid");
 
     applet->setSnapshot(json(kPanelBypass));
-    report("front-panel bypass: RESTORE dimmed, no snapshot", key(applet, "Restore the match from before BYPASS")
-           && !key(applet, "Restore the match from before BYPASS")->isEnabled()
-           && key(applet, "Restore the match from before BYPASS")->toolTip().contains("No BYPASS from AetherSDR")
+    report("bypass without a snapshot: the key reads BYPASSED, dimmed, never RESTORE",
+           !key(applet, "Restore the match from before BYPASS") && key(applet, "The tuner is bypassed")
+           && key(applet, "The tuner is bypassed")->text() == "BYPASSED" && !key(applet, "The tuner is bypassed")->isEnabled()
+           && key(applet, "The tuner is bypassed")->toolTip().contains("no earlier match to restore")
            && key(applet, "Capacitor side")->text() == "C ANT");
+    {
+        // Keys the connection would refuse are dimmed with the reason.
+        QJsonObject o = json(kPanelBypass);
+        o["storeBlocked"] = QStringLiteral("storebypass");
+        applet->setSnapshot(o);
+        QPushButton* store = key(applet, "Store L and C for this frequency");
+        QPushButton* amp = key(applet, "Amplifier relay");
+        QPushButton* mode = key(applet, "Tuning mode");
+        report("dimmed: STORE while bypassed", !store->isEnabled() && store->toolTip().contains("no match to store"));
+        save(&frame, "mfj998-bypassed");
+        report("dimmed: AMP off while in AUTO; AUTO / SEMI usable", !amp->isEnabled() && amp->toolTip().contains("Select SEMI first")
+               && mode->isEnabled());
+        QJsonObject lc = o["lc"].toObject();
+        lc["mode"] = QStringLiteral("semi");
+        o["lc"] = lc;
+        o.remove("storeBlocked");
+        applet->setSnapshot(o);
+        report("usable: AMP in SEMI, AUTO with AMP on, STORE with a match", amp->isEnabled() && mode->isEnabled() && store->isEnabled());
+        lc["ampRelay"] = false;
+        o["lc"] = lc;
+        applet->setSnapshot(o);
+        report("dimmed: AUTO while AMP is off; AMP usable", !mode->isEnabled() && mode->toolTip().contains("Turn it on first")
+               && amp->isEnabled());
+        lc.remove("ampRelay");
+        o["lc"] = lc;
+        applet->setSnapshot(o);
+        report("dimmed: AUTO until the AMP setting is read", !mode->isEnabled() && mode->toolTip().contains("not been read"));
+    }
 
     applet->setSnapshot(json(kReadOnly));
     report("read-only: control keys dimmed with the reason",
