@@ -114,6 +114,11 @@ by StickyTune; `06 01 00 00` started by a command or button; `06 00 b3 b4` finis
 **Error reply:** `00 01 cc 00`, with `cc` 01 unknown function, 02 unknown
 selector, 03 bad data, 05 bad checksum.
 
+A `10 40` / `10 41` / `10 42` reply counts as a value only up to the manual's
+range: 3926 pF, 24.28 uH, and for SWR a byte 3 under `80`. The tuner also
+sends these frames with a status in byte 3 (`82` seen after a 1600 W report);
+such a frame is logged and changes nothing shown.
+
 **Reads** are `fn sel 00 00`, and the reply repeats `fn sel`. C, L, SWR and the
 step counts are BCD. `11 80` replies with selector 80, 81 or 82, whose low
 nibble is the ten-thousands digit of kHz (`11 81 42 25` = 14 225 kHz).
@@ -142,7 +147,7 @@ Sources:
 | `11 05` / `21 05` | read / set StickyTune | bench |
 | `11 06` / `21 06` | read / set amplifier relay (Amplifier Bypass Control) | W9MDB |
 | `11 14` / `21 14` | read / set AUTO or SEMI | W9MDB (`21 14`), bench (`11 14`) |
-| `11 16` | read the power-report rate | W9MDB (as `21 16`), bench |
+| `11 16` | read the power-report rate; logged once per connection, never written | W9MDB (as `21 16`), bench |
 | `11 80` | read the last measured frequency | capture, bench |
 | `10 10` / `10 11` | read the firmware version (`12 08` + `02 01` = 1208.02.01), once per connection, for the log only | capture, front panel |
 | `02 00` / `02 01` | C up / down one step | W9MDB |

@@ -72,6 +72,14 @@ inline bool flagNetworkIn(quint8 f)
 // nibble (A4 39 = 1439 W). bcd2 returns -1 when a nibble is over 9; watts returns
 // -1 when the reading is neither form.
 int bcd2(quint8 hi, quint8 lo);
+// The top of the tuner's C and L ranges (MFJ-998 manual, specifications).
+inline constexpr int kMaxCapPf = 3926;
+inline constexpr int kMaxIndHundredths = 2428;
+// The value of a 10 40 / 41 / 42 reply (SWR tenths, pF, 0.01 uH). -1 when it
+// is not BCD or over the range: the tuner also sends these frames with a
+// status in byte 3 (82 seen after a 1600 W report), which is not a value.
+int measuredValue(const QByteArray& frame);
+bool isOutOfRange(const QByteArray& frame);  // a 10 40 / 41 / 42 frame, BCD, over the range
 double watts(quint16 raw);
 // SWR from forward / reflected watts. 0 when not computable.
 double swrFromWatts(double fwdW, double refW);

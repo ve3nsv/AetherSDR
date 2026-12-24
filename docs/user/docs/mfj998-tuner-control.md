@@ -148,7 +148,7 @@ Every command follows a wake byte, with the timing measured on the station:
 | Allow TUNE | off | `Mfj998 → AllowTune` |
 | Allow control writes | off | `Mfj998 → AllowControl` |
 
-Log messages are in the **MFJ-998 Tuner** category (`aether.mfj998`): the tuner's firmware version (once each time it connects), reads, each write and its read-back, the bypass snapshot and why RESTORE stopped being offered, refusals, anything unexpected from the tuner, wakes the tuner did not answer, frames the program sent late or did not send because the moment after the wake had passed, reads sent again, and one line per over.
+Log messages are in the **MFJ-998 Tuner** category (`aether.mfj998`): the tuner's firmware version and power-report setting (once each time it connects), reads, each write and its read-back, the bypass snapshot and why RESTORE stopped being offered, refusals, anything unexpected from the tuner, wakes the tuner did not answer, frames the program sent late or did not send because the moment after the wake had passed, reads sent again, and one line per over.
 
 ## Troubleshooting
 
@@ -174,7 +174,7 @@ The tuner has not been read yet. Apart from SWR and the read after a tune, reads
 - **TUNE**: the radio's **TUNE** carrier is not on (MOX, SSB, CW or any other transmission), the power is under 5 W or over 100 W, the carrier is not steady, or the tuner reports its Amplifier Bypass Control off. Use the radio's TUNE carrier at about 10-30 W with any amplifier bypassed, and turn the Amplifier Bypass Control on at the tuner (MODE + L-UP + L-DN).
 - **STORE**: on the air, this setting reads SWR over 3.0 on this carrier; or the network is bypassed (or C and L both read 0), or C and L have not been read yet. If the tuner does not beep after an acknowledged **STORE**, its SWR was probably over 3.0: the tuner does not store that setting.
 
-If the tuner sends no power reports while keyed, set its power-report rate at the tuner's front panel (every 200 ms is recommended). AetherSDR reads this setting but never writes it: any settings change takes the tuner out of bypass.
+If the tuner sends too few power reports while keyed, its power-report setting is probably off. The setting is not in the tuner's front-panel menus and can be changed only over the serial port. AetherSDR reads it and writes it to the log each time the tuner connects ("power-report setting"), but never changes it. Include that log line when you report the problem.
 
 ### "Tuner sees no power"
 

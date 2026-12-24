@@ -156,6 +156,35 @@ QVector<Event> Decoder::feed(const QByteArray& data)
     return out;
 }
 
+static bool isMeasured(const QByteArray& f)
+{
+    return f.size() == 8 && quint8(f[2]) == 0x10 && quint8(f[3]) >= 0x40 && quint8(f[3]) <= 0x42;
+}
+
+static bool overRange(const QByteArray& f, int v)
+{
+    const quint8 b2 = quint8(f[3]);
+    return b2 == 0x41 ? v > kMaxCapPf : b2 == 0x42 ? v > kMaxIndHundredths : quint8(f[4]) >= 0x80;
+}
+
+int measuredValue(const QByteArray& f)
+{
+    if (!isMeasured(f)) {
+        return -1;
+    }
+    const int v = bcd2(quint8(f[4]), quint8(f[5]));
+    return v < 0 || overRange(f, v) ? -1 : v;
+}
+
+bool isOutOfRange(const QByteArray& f)
+{
+    if (!isMeasured(f)) {
+        return false;
+    }
+    const int v = bcd2(quint8(f[4]), quint8(f[5]));
+    return v >= 0 && overRange(f, v);
+}
+
 int bcd2(quint8 hi, quint8 lo)
 {
     const int d[4] = { hi >> 4, hi & 0x0F, lo >> 4, lo & 0x0F };
@@ -237,12 +266,12 @@ QString frameName(const QByteArray& f)
         return QStringLiteral("firmware %1 %2").arg(quint8(f[3]) == 0x10 ? "version" : "build", raw34);
     }
     if (quint8(f[2]) == 0x10 && quint8(f[3]) == 0x41) {
-        const int v = bcd2(quint8(f[4]), quint8(f[5]));
-        return v >= 0 ? QStringLiteral("C %1 pF").arg(v) : QStringLiteral("C (not BCD)");
+        const int v = measuredValue(f);
+        return v >= 0 ? QStringLiteral("C %1 pF").arg(v) : isOutOfRange(f) ? QStringLiteral("C (out of range)") : QStringLiteral("C (not BCD)");
     }
     if (quint8(f[2]) == 0x10 && quint8(f[3]) == 0x40) {
-        const int v = bcd2(quint8(f[4]), quint8(f[5]));
-        return v >= 0 ? QStringLiteral("SWR %1").arg(v / 10.0, 0, 'f', 1) : QStringLiteral("SWR (not BCD)");
+        const int v = measuredValue(f);
+        return v >= 0 ? QStringLiteral("SWR %1").arg(v / 10.0, 0, 'f', 1) : isOutOfRange(f) ? QStringLiteral("SWR (out of range)") : QStringLiteral("SWR (not BCD)");
     }
     if (quint8(f[2]) == 0x10 && quint8(f[3]) == 0x43) {
         return quint8(f[4]) == 0x01 && quint8(f[5]) == 0x00 ? QStringLiteral("network engaged")
@@ -263,8 +292,8 @@ QString frameName(const QByteArray& f)
                      : QStringLiteral("frequency (not BCD)");
     }
     if (quint8(f[2]) == 0x10 && quint8(f[3]) == 0x42) {
-        const int v = bcd2(quint8(f[4]), quint8(f[5]));
-        return v >= 0 ? QStringLiteral("L %1 uH").arg(v / 100.0, 0, 'f', 2) : QStringLiteral("L (not BCD)");
+        const int v = measuredValue(f);
+        return v >= 0 ? QStringLiteral("L %1 uH").arg(v / 100.0, 0, 'f', 2) : isOutOfRange(f) ? QStringLiteral("L (out of range)") : QStringLiteral("L (not BCD)");
     }
     if (quint8(f[2]) == 0x11 && quint8(f[3]) <= 0x01) {
         const int v = bcd2(quint8(f[4]), quint8(f[5]));
@@ -503,7 +532,8 @@ int replyValue(const QByteArray& f, Query q)
     const quint8 b3 = quint8(f[4]), b4 = quint8(f[5]);
     switch (q) {
     case Query::Capacitance:
-    case Query::Inductance: return bcd2(b3, b4);
+    case Query::Inductance:
+    case Query::Swr: return measuredValue(f);
     case Query::Antenna: return b3 == 0 ? 1 : 2;
     case Query::AmpRelay: return b3 ? 1 : 0;
     case Query::TuningMode: return b3;
@@ -513,7 +543,6 @@ int replyValue(const QByteArray& f, Query q)
     case Query::CSide: return b3 ? 1 : 0;
     case Query::NetworkState:
         return b3 == 0x01 && b4 == 0x00 ? 1 : b3 == 0x00 && b4 == 0x00 ? 0 : -1;
-    case Query::Swr:
     case Query::Firmware:
     case Query::FirmwareBuild: return bcd2(b3, b4);
     case Query::StickyTune:
@@ -663,7 +692,7 @@ void Tracker::apply(const Event& e, qint64 nowMs)
         } else if (b1 == 0x00 && b2 == 0x01 && b4 == 0x00) {
             st_.lastError = b3;
         } else if (b1 == 0x10 && (b2 == 0x41 || b2 == 0x42)) {
-            const int v = bcd2(b3, b4);
+            const int v = measuredValue(e.bytes);
             if (v >= 0) {
                 if (b2 == 0x41) {
                     st_.capPf = v;
@@ -723,7 +752,7 @@ void Tracker::apply(const Event& e, qint64 nowMs)
                 st_.lSteps = -1;
             }
         } else if (b1 == 0x10 && b2 == 0x40) {
-            const int v = bcd2(b3, b4);
+            const int v = measuredValue(e.bytes);
             if (v >= 0) {
                 st_.swrTenths = v;
                 st_.swrAtMs = nowMs;

@@ -664,7 +664,7 @@ void Mfj998Connection::onReadyRead()
                 || st.antennaSel != before.antennaSel;
             const QString name = Mfj998::frameName(e.bytes);
             const bool swrChanged = st.swrTenths != before.swrTenths;
-            if (!lcFrame || lcChanged || swrChanged) {
+            if (!lcFrame || lcChanged || swrChanged || Mfj998::isOutOfRange(e.bytes)) {
                 qCInfo(lcMfj998).noquote() << "MFJ-998:" << e.bytes.toHex(' ').toUpper()
                                            << (name.isEmpty() ? QStringLiteral("(unknown frame)") : name);
             }
@@ -746,6 +746,14 @@ void Mfj998Connection::logFirmware()
         }
     }
     qCInfo(lcMfj998).noquote() << "MFJ-998: firmware" << v;
+    // Read with 11 16 earlier in the same round; never written.
+    const int rep = m_tracker.status().autoStatus;
+    if (rep >= 0) {
+        const int ms = (rep & 0xFF) * 100;
+        qCInfo(lcMfj998).noquote() << QStringLiteral("MFJ-998: power-report setting %1 %2 - %3")
+                                          .arg(rep >> 8, 2, 16, QLatin1Char('0')).arg(rep & 0xFF, 2, 16, QLatin1Char('0'))
+                                          .arg(ms ? QStringLiteral("every %1 ms").arg(ms) : QStringLiteral("not at intervals"));
+    }
 }
 
 Mfj998Connection::Op Mfj998Connection::readOp(Mfj998::Query q)

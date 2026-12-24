@@ -424,6 +424,31 @@ void testReference()
            && replyValue(frame4(0x10, 0x43, 0, 0), Query::NetworkState) == 0
            && replyValue(frame4(0x10, 0x43, 0x02, 0), Query::NetworkState) == -1);
     report("ref: SWR read 2.0", replyValue(frame4(0x10, 0x40, 0x00, 0x20), Query::Swr) == 20);
+    // A status in byte 3 (82, seen after a 1600 W report) is not a value.
+    report("range: the top of the C and L ranges is a value",
+           replyValue(frame4(0x10, 0x41, 0x39, 0x26), Query::Capacitance) == 3926
+           && replyValue(frame4(0x10, 0x42, 0x24, 0x28), Query::Inductance) == 2428
+           && replyValue(frame4(0x10, 0x40, 0x79, 0x99), Query::Swr) == 7999);
+    report("range: over the range is not a value",
+           replyValue(frame4(0x10, 0x41, 0x82, 0x50), Query::Capacitance) == -1
+           && replyValue(frame4(0x10, 0x41, 0x39, 0x27), Query::Capacitance) == -1
+           && replyValue(frame4(0x10, 0x42, 0x24, 0x29), Query::Inductance) == -1
+           && replyValue(frame4(0x10, 0x40, 0x82, 0x50), Query::Swr) == -1
+           && isOutOfRange(frame4(0x10, 0x41, 0x82, 0x50)) && !isOutOfRange(frame4(0x10, 0x41, 0x01, 0x70))
+           && !isOutOfRange(frame4(0x11, 0x11, 0x82, 0x70))
+           && frameName(frame4(0x10, 0x41, 0x82, 0x50)) == "C (out of range)");
+    {
+        Tracker t;
+        Event e;
+        e.kind = EventKind::Frame;
+        for (const QByteArray& f : { frame4(0x10, 0x41, 0x01, 0x70), frame4(0x10, 0x42, 0x00, 0x76), frame4(0x10, 0x40, 0x00, 0x14),
+                 frame4(0x10, 0x41, 0x82, 0x50), frame4(0x10, 0x42, 0x82, 0x50), frame4(0x10, 0x40, 0x82, 0x50) }) {
+            e.bytes = f;
+            t.apply(e, 1000);
+        }
+        report("range: the tracker keeps the last good C, L and SWR",
+               t.status().capPf == 170 && qFuzzyCompare(t.status().indUh, 0.76) && t.status().swrTenths == 14);
+    }
     report("ref: StickyTune read", replyValue(frame4(0x11, 0x05, 0x01, 0x00), Query::StickyTune) == 1
            && replyValue(frame4(0x11, 0x05, 0x00, 0x00), Query::StickyTune) == 0);
     report("ref: error frames checksum", frameChecksumOk(hex("FE FE 00 01 01 00 FE FD")) && frameChecksumOk(hex("FE FE 00 01 02 00 FD FD"))

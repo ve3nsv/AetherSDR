@@ -1141,6 +1141,7 @@ void testCloseMidCommand()
 }
 
 QStringList g_log;
+QStringList g_reportLog;
 
 // The firmware version goes to the log once per connection, and a tuner that does
 // not give it is asked nothing more.
@@ -1149,6 +1150,8 @@ void testFirmware()
     const QtMessageHandler before = qInstallMessageHandler([](QtMsgType, const QMessageLogContext&, const QString& m) {
         if (m.contains(QLatin1String("firmware"))) {
             g_log.append(m);
+        } else if (m.contains(QLatin1String("power-report setting"))) {
+            g_reportLog.append(m);
         }
     });
     auto logged = [](int ms) { return waitFor([]() { return !g_log.isEmpty(); }, ms); };
@@ -1157,6 +1160,8 @@ void testFirmware()
         r.tuner->muteRead = 0x1010;  // the first answer is lost
         const bool ok = logged(10000);
         report("firmware: the version is logged", ok && g_log.value(0) == QLatin1String("MFJ-998: firmware 1208.02.01"), g_log.join('|'));
+        report("firmware: the power-report setting is logged with it",
+               g_reportLog == QStringList { QStringLiteral("MFJ-998: power-report setting 00 00 - not at intervals") }, g_reportLog.join('|'));
         const int c = r.tuner->count(0x10, 0x41);
         r.conn->setReadsEnabled(true);  // another full read
         const bool again = waitFor([&r, c]() { return r.tuner->count(0x10, 0x41) > c; }, 6000);
