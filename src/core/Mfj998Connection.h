@@ -70,6 +70,9 @@ public:
     void openRadioCable(const QString& cableSerial);
     void radioCableData(const QByteArray& bytes);
     bool viaRadio() const { return m_viaRadio; }
+    // Prototype: the fixed-gap wake on a serial port too (always on over the radio).
+    void setFixedGapWake(bool on);
+    bool fixedGap() const { return m_viaRadio || m_fixedGapWake; }
     void close();
     bool isOpen() const;
     // "COM12 (4800 8N1)", or the port and why it is not open.
@@ -145,6 +148,7 @@ signals:
 
 private:
     bool m_viaRadio = false;
+    bool m_fixedGapWake = false;
     Mfj998RadioCableDevice* m_radioDevice = nullptr;
     // Wake byte sent to FA received, over the radio link: logged every kDelayLogEvery.
     static constexpr int kDelayLogEvery = 50;

@@ -267,6 +267,16 @@ void Mfj998Connection::openRadioCable(const QString& cableSerial)
     portOpened();
 }
 
+void Mfj998Connection::setFixedGapWake(bool on)
+{
+    if (on != m_fixedGapWake) {
+        m_fixedGapWake = on;
+        m_delayN = m_delayNoFa = 0;
+        m_delaySum = 0;
+        qCInfo(lcMfj998).noquote() << "MFJ-998: fixed-gap wake" << (on ? "on" : "off");
+    }
+}
+
 void Mfj998Connection::radioCableData(const QByteArray& bytes)
 {
     if (m_radioDevice && m_viaRadio) {
@@ -412,14 +422,14 @@ void Mfj998Connection::onReadyRead()
         if (polling) {
             using K = Mfj998::EventKind;
             if (e.kind == K::Wake) {
-                if (m_viaRadio && !m_pollAwake) {
+                if (fixedGap() && !m_pollAwake) {
                     const qint64 d = m_clock.elapsed() - m_wakeSentMs;
                     m_delayMin = m_delayN ? qMin(m_delayMin, d) : d;
                     m_delayMax = m_delayN ? qMax(m_delayMax, d) : d;
                     m_delaySum += d;
                     if (++m_delayN >= kDelayLogEvery) {
                         qCInfo(lcMfj998).noquote()
-                            << QStringLiteral("MFJ-998: radio link - wake to FA %1 / %2 / %3 ms (min / mean / max of %4), %5 wakes unanswered")
+                            << QStringLiteral("MFJ-998: fixed gap - wake to FA %1 / %2 / %3 ms (min / mean / max of %4), %5 wakes unanswered")
                                    .arg(m_delayMin).arg(m_delaySum / m_delayN).arg(m_delayMax).arg(m_delayN).arg(m_delayNoFa);
                         m_delayN = m_delayNoFa = 0;
                         m_delaySum = 0;
@@ -583,7 +593,7 @@ void Mfj998Connection::onReadyRead()
                     // waited 400 ms for an FB before.
                     m_pollState = PollState::Gap;
                     m_stepTimer->start(Mfj998::kFaToFrameMs);
-                } else if (!m_viaRadio && op.chain && !m_pollQueue.isEmpty() && m_pollQueue.first().chain
+                } else if (!fixedGap() && op.chain && !m_pollQueue.isEmpty() && m_pollQueue.first().chain
                     && m_pollQueue.first().retries == 0 && m_pollAwake) {
                     // Next frame of the chain, 5 ms after this reply, in the
                     // same wake (a read that missed once gets a wake of its own).
@@ -1160,7 +1170,7 @@ void Mfj998Connection::pollStep()
     m_pollAwake = false;
     m_wakeSentMs = m_clock.elapsed();
     m_port->write(QByteArray(1, '\0'));
-    if (m_viaRadio) {
+    if (fixedGap()) {
         // FA comes a network trip later, past the tuner's window: the frame
         // goes kWakeToFrameMs after the 00 without waiting for it.
         m_pollState = PollState::WaitReply;
@@ -1209,6 +1219,17 @@ void Mfj998Connection::sendInWindow(quint32 gen)
                                           .arg(lineBusy() ? QStringLiteral(", bytes arriving") : QString());
         m_pollState = PollState::Gap;
         m_stepTimer->start(op.hot ? Mfj998::kFaToFrameMs : kAfterSleepMs);
+        return;
+    }
+    if (fixedGap() && op.write && !op.hot && !m_pollAwake) {
+        // A command is not sent to a tuner that has not answered the wake byte.
+        ++m_sendGen;
+        if (++op.windowMisses >= kWindowMisses) {
+            endPoll("the tuner did not answer the wake byte in time");
+            return;
+        }
+        m_pollState = PollState::Gap;
+        m_stepTimer->start(kAfterSleepMs);
         return;
     }
     if (op.hot) {
@@ -1306,7 +1327,7 @@ void Mfj998Connection::pollTimeout()
         }
         break;
     case PollState::WaitReply:
-        if (m_viaRadio && !m_pollAwake) {
+        if (fixedGap() && !m_pollAwake) {
             ++m_delayNoFa;
         }
         if (!m_pollQueue.isEmpty() && m_pollQueue.first().airRead) {

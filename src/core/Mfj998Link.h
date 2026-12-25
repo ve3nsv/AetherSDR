@@ -42,6 +42,7 @@ public:
     void setTuneAllowed(bool on);
     void setReadsEnabled(bool on);
     void setControlAllowed(bool on);
+    void setFixedGapWake(bool on);
     void setTransmitting(bool on);
     void setRadioTune(bool on);
 

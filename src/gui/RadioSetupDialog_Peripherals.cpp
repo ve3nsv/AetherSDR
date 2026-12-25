@@ -1627,6 +1627,11 @@ void RadioSetupDialog::buildMfj998Options(PeripheralDeviceUi& ui)
            "Receive only, except store, and the L / C steps during the radio's TUNE carrier under 20 W."),
         saved.allowControl, [](Mfj998Settings& s, bool on) { s.allowControl = on; });
     control->setObjectName(QStringLiteral("mfj998AllowControl"));
+    auto* fixedGap = addCheck(tr("Prototype: send the command a fixed time after the wake byte"),
+        tr("For testing. The command goes 30 ms after the wake byte without waiting for the tuner's answer, "
+           "as it does over Radio USB. The log shows the time from the wake byte to the tuner's answer."),
+        saved.fixedGapWake, [](Mfj998Settings& s, bool on) { s.fixedGapWake = on; });
+    fixedGap->setObjectName(QStringLiteral("mfj998FixedGapWake"));
 
     // The serial speed is fixed: 4800 8N1, the tuner's default.
     auto* serialLine = new QLabel(tr("Serial: 4800 baud, 8 data bits, no parity, 1 stop bit; DTR and RTS on. "

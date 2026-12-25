@@ -14,6 +14,7 @@ struct Mfj998Settings {
     bool allowTune{false};
     bool reads{true};
     bool allowControl{false};
+    bool fixedGapWake{false};  // prototype
 
     static constexpr const char* kGroup = "Mfj998";
     // Connect-automatically key, as the other peripherals use a lower-case id.
@@ -26,6 +27,7 @@ struct Mfj998Settings {
         s.allowTune = PeripheralSettings::deviceInt(kGroup, QStringLiteral("AllowTune"), 0) != 0;
         s.reads = PeripheralSettings::deviceInt(kGroup, QStringLiteral("Reads"), 1) != 0;
         s.allowControl = PeripheralSettings::deviceInt(kGroup, QStringLiteral("AllowControl"), 0) != 0;
+        s.fixedGapWake = PeripheralSettings::deviceInt(kGroup, QStringLiteral("FixedGapWake"), 0) != 0;
         return s;
     }
 
@@ -35,6 +37,7 @@ struct Mfj998Settings {
         PeripheralSettings::setDeviceInt(kGroup, QStringLiteral("AllowTune"), allowTune ? 1 : 0);
         PeripheralSettings::setDeviceInt(kGroup, QStringLiteral("Reads"), reads ? 1 : 0);
         PeripheralSettings::setDeviceInt(kGroup, QStringLiteral("AllowControl"), allowControl ? 1 : 0);
+        PeripheralSettings::setDeviceInt(kGroup, QStringLiteral("FixedGapWake"), fixedGapWake ? 1 : 0);
     }
 
     // Everything but the port, which open() takes. The serial speed is fixed and
@@ -47,6 +50,7 @@ struct Mfj998Settings {
         conn.setTuneAllowed(allowTune);
         conn.setReadsEnabled(reads);
         conn.setControlAllowed(allowControl);
+        conn.setFixedGapWake(fixedGapWake);
     }
 };
 

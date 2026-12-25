@@ -1232,6 +1232,23 @@ void testLateBytes()
 
 // The tuner on the radio's passthrough cable: every byte takes oneWayMs each
 // way (plus up to jitterMs), in order. Read only.
+// The fixed-gap wake on a local port: reads and commands work as before.
+void testFixedGapSerial()
+{
+    Rig r;
+    r.conn->setFixedGapWake(true);
+    report("fixed gap on a serial port: the tuner is read", r.idleRead());
+    report("fixed gap on a serial port: a C step is carried out and read back",
+           r.control(C::CUp) == QLatin1String("accepted") && r.done(QStringLiteral("C up")) && r.last().value("ok").toBool()
+           && r.tuner->cSteps == 13, r.last().value("result").toString());
+    r.key(95, true);
+    waitMs(1300);
+    report("fixed gap on a serial port: TUNE is sent on the radio's carrier",
+           r.tune() == QLatin1String("accepted") && waitFor([&]() { return r.tuner->count(0x06) == 1; }, 3000));
+    r.tuner->finishTune();
+    r.unkey();
+}
+
 void testRadioLink(int oneWayMs, int jitterMs)
 {
     Mfj998Connection conn;
@@ -1313,6 +1330,7 @@ int main(int argc, char** argv)
     testCloseMidCommand();
     testLateBytes();
     testFirmware();
+    testFixedGapSerial();
     testRadioLink(5, 5);
     testRadioLink(20, 10);
     testRadioLink(60, 30);
