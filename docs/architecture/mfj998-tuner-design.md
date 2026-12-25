@@ -211,7 +211,7 @@ refuse anyway.
   - AUTO refused with the relay off (`autoampoff`), or not read
     (`ampunknown`);
   - StickyTune on (`21 05 01 00`) refused with the relay off
-    (`stickyampoff`) or not read: it tunes at every key-down. Receive only,
+    (`stickyampoff`) or not read: it starts a tune at key-down. Receive only,
     sent once and read back with `11 05`. Not in the RFC: for maintainer
     review;
   - StickyTune (`11 05`) read right after every `21 06`: the manual says

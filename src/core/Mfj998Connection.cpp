@@ -890,7 +890,7 @@ bool Mfj998Connection::requestControl(Mfj998::Control c, int value, QString* rea
             return refuse("ampoffauto");  // SEMI first
         }
     }
-    // StickyTune tunes at every key-down, in AUTO and SEMI: the same rule.
+    // StickyTune starts a tune at key-down, in AUTO and SEMI: the same rule.
     const bool stickyOn = c == Mfj998::Control::StickyTune && value == 1;
     if (stickyOn || (c == Mfj998::Control::TuningMode && value == 0)) {
         if (st.ampRelay < 0) {

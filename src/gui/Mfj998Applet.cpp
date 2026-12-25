@@ -432,7 +432,7 @@ QString Mfj998Applet::refusalText(const QString& reason) const
         return tr("The tuner's AUTO / SEMI setting has not been read yet.");
     }
     if (reason == QLatin1String("stickyampoff")) {
-        return tr("StickyTune tunes at every key-down, and the MFJ-998 manual requires the Amplifier Bypass Control for that. "
+        return tr("StickyTune starts a tune at key-down, and the MFJ-998 manual requires the Amplifier Bypass Control for that. "
                   "Turn the amplifier relay on first.");
     }
     if (reason == QLatin1String("ampunknown")) {
@@ -794,8 +794,8 @@ void Mfj998Applet::refresh()
             : !stickyKnown || (stickyOffer && !relayKnown) ? refusalText(QStringLiteral("lcunknown"))
             : stickyOffer && !lc.value("ampRelay").toBool() ? refusalText(QStringLiteral("stickyampoff"))
                                                             : QString(),
-        tr("Switch the tuner's StickyTune (read with 11 05). While it is on, the tuner tunes at every key-down of 5 W or more, "
-           "in AUTO and SEMI. Receive only."));
+        tr("Switch the tuner's StickyTune (read with 11 05). While it is on, tuning starts by itself when the transmitter is keyed "
+           "with at least 5 W, whatever the SWR, in AUTO and SEMI (MFJ-998 manual). Receive only."));
     const QString storeBlocked = s.value("storeBlocked").toString();
     enableWithReason(m_store, !ctl.isEmpty() || storeBlocked.isEmpty() ? ctl : refusalText(storeBlocked),
         tr("Store L and C in the tuner's memory for this frequency. The tuner does not store a setting over SWR 3.0."));

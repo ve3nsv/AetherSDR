@@ -44,7 +44,7 @@ The tiles show:
 
 - **ANT 1** or **ANT 2**.
 - **NET IN** or **NET BYP**: the matching network in circuit or bypassed, as the tuner reports it.
-- **STICKY ON** or **STICKY OFF**: the tuner's StickyTune setting. Press it to switch StickyTune, only while the radio receives. While it is on, the tuner tunes at every key-down of 5 W or more, in AUTO and in SEMI.
+- **STICKY ON** or **STICKY OFF**: the tuner's StickyTune setting. Press it to switch StickyTune, only while the radio receives. While it is on, "the tuning process starts automatically when the transmitter is keyed with at least five watts of power regardless of the SWR", in AUTO and in SEMI (MFJ-998 manual).
 - The last tune: **TUNING** while the tuner tunes, then how it ended:
 
   | Shows | Meaning |

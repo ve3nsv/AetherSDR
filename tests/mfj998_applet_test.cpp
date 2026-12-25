@@ -511,7 +511,7 @@ int main(int argc, char** argv)
     applet->setSnapshot(sticky);
     requested.clear();
     key(applet, "StickyTune")->click();
-    report("STICKY OFF: a press asks for it", requested == QStringList{"sticky"} && key(applet, "StickyTune")->toolTip().contains("every key-down"));
+    report("STICKY OFF: a press asks for it", requested == QStringList{"sticky"} && key(applet, "StickyTune")->toolTip().contains("keyed with at least 5 W"));
     QJsonObject slc = sticky["lc"].toObject();
     slc["ampRelay"] = false;
     sticky["lc"] = slc;
