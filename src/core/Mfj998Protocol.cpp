@@ -167,6 +167,15 @@ static bool overRange(const QByteArray& f, int v)
     return b2 == 0x41 ? v > kMaxCapPf : b2 == 0x42 ? v > kMaxIndHundredths : quint8(f[4]) >= 0x80;
 }
 
+bool isNotice(const QByteArray& f)
+{
+    if (f.size() != 8) {
+        return false;
+    }
+    const quint8 b1 = quint8(f[2]), b2 = quint8(f[3]), b3 = quint8(f[4]);
+    return (b1 == 0x10 || b1 == 0x11) && b3 >= 0x80 && b3 <= 0x82 && !(b1 == 0x11 && b2 >= 0x80 && b2 <= 0x89);
+}
+
 int measuredValue(const QByteArray& f)
 {
     if (!isMeasured(f)) {
@@ -243,6 +252,11 @@ QString frameName(const QByteArray& f)
         return QString();
     }
     const QByteArray body = f.mid(2, 4).toHex().toUpper();
+    if (isNotice(f)) {
+        const quint8 code = quint8(f[4]);
+        return QStringLiteral("tuner notice %1 (%2)").arg(code, 2, 16).arg(
+            code == 0x80 ? "increase power" : code == 0x81 ? "decrease power" : "overload");
+    }
     if (body == "06010100") {
         return QStringLiteral("tune started by AUTO");
     }
@@ -526,7 +540,7 @@ bool replyCodeMatches(const QByteArray& f, Query q)
 
 int replyValue(const QByteArray& f, Query q)
 {
-    if (f.size() != 8 || !replyCodeMatches(f, q)) {
+    if (f.size() != 8 || !replyCodeMatches(f, q) || isNotice(f)) {
         return -1;
     }
     const quint8 b3 = quint8(f[4]), b4 = quint8(f[5]);
@@ -653,6 +667,9 @@ void Tracker::apply(const Event& e, qint64 nowMs)
         const quint8 b1 = quint8(e.bytes[2]), b2 = quint8(e.bytes[3]),
                      b3 = quint8(e.bytes[4]), b4 = quint8(e.bytes[5]);
         const QString raw34 = QString::fromLatin1(e.bytes.mid(4, 2).toHex(' ').toUpper());
+        if (isNotice(e.bytes)) {
+            break;  // not a value of the register its header names
+        }
         if (b1 == 0x06 && b2 == 0x01 && b3 >= 0x80) {
             // Refused: kept raw, the codes 80 / 81 / 82 are not confirmed.
             st_.lastTuneBy = st_.tuning ? st_.tuneBy : QString();

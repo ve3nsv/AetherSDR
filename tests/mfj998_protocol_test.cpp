@@ -436,7 +436,7 @@ void testReference()
            && replyValue(frame4(0x10, 0x40, 0x82, 0x50), Query::Swr) == -1
            && isOutOfRange(frame4(0x10, 0x41, 0x82, 0x50)) && !isOutOfRange(frame4(0x10, 0x41, 0x01, 0x70))
            && !isOutOfRange(frame4(0x11, 0x11, 0x82, 0x70))
-           && frameName(frame4(0x10, 0x41, 0x82, 0x50)) == "C (out of range)");
+           && frameName(frame4(0x10, 0x41, 0x39, 0x27)) == "C (out of range)");
     {
         Tracker t;
         Event e;
@@ -446,6 +446,21 @@ void testReference()
             e.bytes = f;
             t.apply(e, 1000);
         }
+        // TUNE pressed at the tuner with no RF, after a 11 16 read; then other headers.
+        for (const QByteArray& f : { frame4(0x11, 0x03, 0x00, 0x00), frame4(0x11, 0x06, 0x00, 0x00), frame4(0x11, 0x16, 0x00, 0x02),
+                 frame4(0x11, 0x16, 0x80, 0x00), frame4(0x11, 0x03, 0x80, 0x00), frame4(0x11, 0x06, 0x82, 0x00),
+                 frame4(0x11, 0x02, 0x81, 0x00) }) {
+            e.bytes = f;
+            t.apply(e, 1000);
+        }
+        report("notice: not taken as the value of the register in its header",
+               t.status().autoStatus == 0x0002 && t.status().antennaSel == 1 && t.status().ampRelay == 0 && t.status().cSide < 0
+               && isNotice(frame4(0x11, 0x16, 0x80, 0x00)) && !isNotice(frame4(0x11, 0x16, 0x30, 0x05))
+               && !isNotice(frame4(0x11, 0x81, 0x82, 0x50)) && !isNotice(frame4(0x06, 0x01, 0x80, 0x00))
+               && replyValue(frame4(0x11, 0x03, 0x80, 0x00), Query::Antenna) == -1
+               && replyValue(frame4(0x11, 0x81, 0x82, 0x50), Query::Frequency) == 18250
+               && frameName(frame4(0x11, 0x16, 0x80, 0x00)) == "tuner notice 80 (increase power)"
+               && frameName(frame4(0x10, 0x41, 0x82, 0x50)) == "tuner notice 82 (overload)");
         report("range: the tracker keeps the last good C, L and SWR",
                t.status().capPf == 170 && qFuzzyCompare(t.status().indUh, 0.76) && t.status().swrTenths == 14);
     }

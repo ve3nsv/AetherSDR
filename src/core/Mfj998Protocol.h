@@ -80,6 +80,10 @@ inline constexpr int kMaxIndHundredths = 2428;
 // status in byte 3 (82 seen after a 1600 W report), which is not a value.
 int measuredValue(const QByteArray& frame);
 bool isOutOfRange(const QByteArray& frame);  // a 10 40 / 41 / 42 frame, BCD, over the range
+// The tuner's own notice: byte 3 is 80 (increase power: TUNE pressed with no
+// RF), 81 or 82 (overload) under the header of the register read last. It is
+// not that register's value. 11 80 - 11 89 carry a frequency there instead.
+bool isNotice(const QByteArray& frame);
 double watts(quint16 raw);
 // SWR from forward / reflected watts. 0 when not computable.
 double swrFromWatts(double fwdW, double refW);

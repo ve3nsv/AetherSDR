@@ -298,6 +298,13 @@ void Mfj998Connection::onReadyRead()
             // command of ours): read the tuner again once the line is quiet.
             // During a read pass or a command the refresh is owed and runs
             // when that work ends (schedulePoll), never lost.
+            // AMP HELD follows bit 0x04 (undocumented, shown only): its changes are logged.
+            if (m_lastFlags >= 0 && ((e.flags ^ m_lastFlags) & 0x04)) {
+                qCInfo(lcMfj998).noquote() << QStringLiteral("MFJ-998: flags %1 -> %2 - amplifier bit %3")
+                                                  .arg(m_lastFlags, 2, 16, QLatin1Char('0'))
+                                                  .arg(e.flags, 2, 16, QLatin1Char('0'))
+                                                  .arg((e.flags & 0x04) ? "set" : "clear (AMP HELD)");
+            }
             if (m_lastFlags >= 0 && ((e.flags ^ m_lastFlags) & 0x39)) {
                 qCInfo(lcMfj998).noquote() << QStringLiteral("MFJ-998: flags %1 -> %2 - reading the tuner again")
                                                   .arg(m_lastFlags, 2, 16, QLatin1Char('0'))
@@ -668,7 +675,7 @@ void Mfj998Connection::onReadyRead()
                 qCInfo(lcMfj998).noquote() << QStringLiteral("MFJ-998: StickyTune reads %1%2").arg(st.stickyTune ? "on" : "off",
                     before.stickyTune < 0 ? "" : before.stickyTune ? " (was on)" : " (was off)");
             }
-            if (!lcFrame || lcChanged || swrChanged || Mfj998::isOutOfRange(e.bytes)) {
+            if (!lcFrame || lcChanged || swrChanged || Mfj998::isOutOfRange(e.bytes) || Mfj998::isNotice(e.bytes)) {
                 qCInfo(lcMfj998).noquote() << "MFJ-998:" << e.bytes.toHex(' ').toUpper()
                                            << (name.isEmpty() ? QStringLiteral("(unknown frame)") : name);
             }

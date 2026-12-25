@@ -115,9 +115,14 @@ by StickyTune; `06 01 00 00` started by a command or button; `06 00 b3 b4` finis
 selector, 03 bad data, 05 bad checksum.
 
 A `10 40` / `10 41` / `10 42` reply counts as a value only up to the manual's
-range: 3926 pF, 24.28 uH, and for SWR a byte 3 under `80`. The tuner also
-sends these frames with a status in byte 3 (`82` seen after a 1600 W report);
-such a frame is logged and changes nothing shown.
+range: 3926 pF, 24.28 uH, and for SWR a byte 3 under `80`. 
+
+**Notices:** the tuner also sends a frame by itself with a status in byte 3
+under the header of the register read last: `80` when TUNE is pressed at the
+tuner with no RF (bench), `82` after a 1600 W report (capture); `81` is not yet
+seen. W9MDB names them increase power, decrease power and overload. A `10 xx`
+or `11 xx` frame with byte 3 at `80`-`82` is logged and never taken as that
+register's value (`11 80`-`11 89` carry a frequency there and are excluded).
 
 **Reads** are `fn sel 00 00`, and the reply repeats `fn sel`. C, L, SWR and the
 step counts are BCD. `11 80` replies with selector 80, 81 or 82, whose low
