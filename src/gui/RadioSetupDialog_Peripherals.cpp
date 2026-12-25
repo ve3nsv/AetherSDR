@@ -2987,7 +2987,7 @@ QWidget* RadioSetupDialog::buildPeripheralsTab()
             Mfj998Settings::load().applyTo(*m_mfj998);
             m_mfj998->open(port);
         };
-        // Prototype: the tuner on the radio's passthrough USB cable (read only).
+        // Prototype: the tuner on the radio's passthrough USB cable.
         ui->connectRadioCable = [this](const QString& serial) {
             Mfj998Settings::load().applyTo(*m_mfj998);
             emit mfj998RadioCableRequested(serial);

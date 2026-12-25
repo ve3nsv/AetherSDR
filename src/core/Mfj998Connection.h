@@ -64,9 +64,9 @@ public:
     // Tests: use an already-open device in place of a serial port (no
     // socket or pty). The connection takes ownership; nothing reopens it.
     void openDevice(QIODevice* device, const QString& name);
-    // Prototype: the tuner on the radio's passthrough USB cable. Read only
-    // (every command is refused, "radiousb"). A frame goes a fixed time after
-    // its wake byte without waiting for FA, which arrives a network trip later.
+    // Prototype: the tuner on the radio's passthrough USB cable. A read goes a
+    // fixed time after its wake byte without waiting for FA, which arrives a
+    // network trip later; a command waits for FA, then follows a second 00.
     void openRadioCable(const QString& cableSerial);
     void radioCableData(const QByteArray& bytes);
     bool viaRadio() const { return m_viaRadio; }
@@ -155,6 +155,8 @@ private:
     // Over the radio the two writes do not keep their spacing: the middle of
     // the tuner's 30-80 ms window leaves room both ways.
     static constexpr int kRadioWakeToFrameMs = 55;
+    static constexpr int kRadioStaleSleepMs = 100;
+    qint64 m_frameSentMs = 0;  // when the head op's frame went (m_clock)
     int m_delayN = 0;
     qint64 m_delaySum = 0, m_delayMin = 0, m_delayMax = 0;
     int m_delayNoFa = 0;

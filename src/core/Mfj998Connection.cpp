@@ -263,7 +263,7 @@ void Mfj998Connection::openRadioCable(const QString& cableSerial)
     m_delayN = m_delayNoFa = 0;
     m_delaySum = 0;
     qCInfo(lcMfj998).noquote() << "MFJ-998: listening on" << m_portName
-                               << "(the radio's passthrough cable, prototype: reads only)";
+                               << "(the radio's passthrough cable, prototype)";
     portOpened();
 }
 
@@ -442,6 +442,10 @@ void Mfj998Connection::onReadyRead()
                     // The tuner was going to sleep as the wake byte went: its
                     // FB, not an FA. Wake again after a short pause.
                     pollTimeout();
+                } else if (m_viaRadio && m_pollState == PollState::WaitReply && !m_pollQueue.isEmpty()
+                    && (!m_pollQueue.first().sent || m_clock.elapsed() - m_frameSentMs < kRadioStaleSleepMs)) {
+                    // Over the radio: the FB of an earlier wake, on its way since
+                    // before this frame went. The tuner sleeps 98 ms after a frame at the earliest.
                 } else if (m_pollState == PollState::WaitReply && !m_pollQueue.isEmpty()) {
                     // Asleep: nothing more will be answered in this wake. A
                     // frame not yet sent waits for a fresh wake; one sent is
@@ -482,10 +486,18 @@ void Mfj998Connection::onReadyRead()
                 // FA. A later one is not sent: the tuner may be going back to sleep.
                 m_pollState = PollState::WaitReply;
                 m_stepTimer->stop();
-                const int sinceWake = int(m_clock.elapsed() - m_wakeSentMs);
-                const int delay = qMax(Mfj998::kFaToFrameMs, Mfj998::kWakeToFrameMs - sinceWake);
                 const quint32 gen = m_sendGen;
-                QTimer::singleShot(delay, Qt::PreciseTimer, this, [this, gen]() { sendInWindow(gen); });
+                if (m_viaRadio) {
+                    // A command over the radio: the tuner has answered, a network
+                    // trip ago. A second 00 keeps it awake, the frame follows it.
+                    m_wakeSentMs = m_clock.elapsed();
+                    m_port->write(QByteArray(1, '\0'));
+                    QTimer::singleShot(kRadioWakeToFrameMs, Qt::PreciseTimer, this, [this, gen]() { sendInWindow(gen); });
+                } else {
+                    const int sinceWake = int(m_clock.elapsed() - m_wakeSentMs);
+                    const int delay = qMax(Mfj998::kFaToFrameMs, Mfj998::kWakeToFrameMs - sinceWake);
+                    QTimer::singleShot(delay, Qt::PreciseTimer, this, [this, gen]() { sendInWindow(gen); });
+                }
             } else if (e.kind == K::Frame && !m_pollQueue.isEmpty() && e.bytes.size() == 8
                 && (m_pollState == PollState::WaitReply
                     // A read's reply that came after its 850 ms (or after
@@ -878,9 +890,6 @@ bool Mfj998Connection::requestControl(Mfj998::Control c, int value, QString* rea
 {
     auto refuse = [reason](const char* r) { if (reason){ *reason = QString::fromLatin1(r);
 } return false; };
-    if (m_viaRadio) {
-        return refuse("radiousb");
-    }
     if (!m_controlAllowed) {
         return refuse("nocontrol");
     }
@@ -1170,7 +1179,8 @@ void Mfj998Connection::pollStep()
     m_pollAwake = false;
     m_wakeSentMs = m_clock.elapsed();
     m_port->write(QByteArray(1, '\0'));
-    if (fixedGap()) {
+    const bool radioCommand = m_viaRadio && m_pollQueue.first().write;  // waits for FA first
+    if (fixedGap() && !radioCommand) {
         // FA comes a network trip later, past the tuner's window: the frame
         // goes kWakeToFrameMs after the 00 without waiting for it.
         m_pollState = PollState::WaitReply;
@@ -1261,6 +1271,7 @@ void Mfj998Connection::sendInWindow(quint32 gen)
         return;
     }
     head.sent = true;
+    m_frameSentMs = m_clock.elapsed();
     noteSent(head);
     m_rfRecordLogged = false;
     if (head.airRead) {
@@ -1745,9 +1756,6 @@ bool Mfj998Connection::requestBypass(QString* reason)
         }
         return false;
     };
-    if (m_viaRadio) {
-        return refuse("radiousb");
-    }
     if (!m_controlAllowed) {
         return refuse("nocontrol");
     }
@@ -1793,9 +1801,6 @@ bool Mfj998Connection::requestRestore(QString* reason)
         }
         return false;
     };
-    if (m_viaRadio) {
-        return refuse("radiousb");
-    }
     if (!m_controlAllowed) {
         return refuse("nocontrol");
     }
@@ -1956,6 +1961,7 @@ void Mfj998Connection::sendChained()
         return;
     }
     head.sent = true;
+    m_frameSentMs = m_clock.elapsed();
     noteSent(head);
     m_rfRecordLogged = false;
     if (head.write) {
@@ -2017,9 +2023,6 @@ bool Mfj998Connection::requestTune(QString* reason)
 {
     auto refuse = [reason](const char* r) { if (reason){ *reason = QString::fromLatin1(r);
 } return false; };
-    if (m_viaRadio) {
-        return refuse("radiousb");
-    }
     if (const char* why = tuneReadiness(); *why) {
         return refuse(why);
     }

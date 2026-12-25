@@ -1231,7 +1231,7 @@ void testLateBytes()
 }  // namespace
 
 // The tuner on the radio's passthrough cable: every byte takes oneWayMs each
-// way (plus up to jitterMs), in order. Read only.
+// way (plus up to jitterMs), in order.
 // The fixed-gap wake on a local port: reads and commands work as before.
 void testFixedGapSerial()
 {
@@ -1284,17 +1284,28 @@ void testRadioLink(int oneWayMs, int jitterMs)
     report(qPrintable(tag + "the tuner is read"), read, QStringLiteral("%1 ms").arg(t.elapsed()));
     std::printf("       first full read in %lld ms\n", static_cast<long long>(t.elapsed()));
     QString why;
-    report(qPrintable(tag + "commands are refused"),
-           !conn.requestControl(C::CUp, 0, &why) && why == QLatin1String("radiousb")
-           && !conn.requestTune(&why) && why == QLatin1String("radiousb")
-           && !conn.requestBypass(&why) && why == QLatin1String("radiousb")
-           && tuner.count(0x02) + tuner.count(0x03) + tuner.count(0x05) + tuner.count(0x06) + tuner.count(0x21) == 0, why);
+    const auto done = [&](const QString& what) {
+        return waitFor([&]() {
+            const QJsonObject c = conn.snapshot().value("lastCommand").toObject();
+            return c.value("what").toString() == what && c.value("result").toString() != QLatin1String("sending");
+        }, 12000);
+    };
+    const bool stepped = conn.requestControl(C::CUp, 0, &why) && done(QStringLiteral("C up"));
+    report(qPrintable(tag + "a C step is sent once, carried out and read back"),
+           stepped && conn.snapshot().value("lastCommand").toObject().value("ok").toBool()
+           && tuner.cSteps == 13 && tuner.count(0x02) == 1,
+           why + conn.snapshot().value("lastCommand").toObject().value("result").toString());
     // On the air: power reports and the tune's start and end still arrive.
     conn.setTransmitting(true);
     conn.setRadioTune(true);
     tuner.setRf(true, 95);
     const bool power = waitFor([&]() { return conn.snapshot().value("live").toObject().value("watts").toDouble() > 9.0; }, 5000);
     report(qPrintable(tag + "power is reported on the air"), power, QString::number(conn.snapshot().value("live").toObject().value("watts").toDouble()));
+    waitMs(1500);
+    const bool tuneSent = conn.requestTune(&why) && waitFor([&]() { return tuner.count(0x06) == 1; }, 4000);
+    report(qPrintable(tag + "TUNE is sent once on the radio's carrier"), tuneSent && tuner.count(0x06) == 1, why);
+    tuner.finishTune();
+    waitMs(600 + 2 * oneWayMs);
     tuner.setRf(false);
     conn.setRadioTune(false);
     conn.setTransmitting(false);

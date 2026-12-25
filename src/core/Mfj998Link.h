@@ -30,7 +30,7 @@ public:
     void shutdown();
 
     void open(const QString& portName);
-    // Prototype: the tuner on the radio's passthrough USB cable (read only).
+    // Prototype: the tuner on the radio's passthrough USB cable.
     void openRadioCable(const QString& cableSerial);
     void radioCableData(const QByteArray& bytes);
     QString radioCable() const { return m_radioCable; }
