@@ -739,6 +739,8 @@ private:
     QString m_mfj998RadioCable;     // the radio USB cable wanted for the tuner (prototype)
     bool m_mfj998CableConfigure{false};
     int m_mfj998CableSteps{0};
+    int m_mfj998CableField{-1};
+    qint64 m_mfj998CableAskedMs{0};
     void wireSpotSubsystem();       // MainWindow_Spots.cpp
     // RadioSession precursors (#3351 Phase 2c / #3445) — MainWindow_Session.cpp
     void wireDiscovery();

@@ -12,6 +12,7 @@
 #include "models/TransmitModel.h"
 #include "models/UsbCableModel.h"
 
+#include <QDateTime>
 #include <QTimer>
 
 namespace AetherSDR {
@@ -140,6 +141,7 @@ void MainWindow::mfj998ConnectRadioCable(const QString& serial)
     m_mfj998RadioCable = serial;
     m_mfj998CableConfigure = true;
     m_mfj998CableSteps = 0;
+    m_mfj998CableField = -1;
     mfj998CheckRadioCable(serial);
 }
 
@@ -201,9 +203,14 @@ void MainWindow::mfj998CheckRadioCable(const QString& serial)
         return;
     }
     // A setting the radio does not take is not asked for without end.
-    if (!m_mfj998CableConfigure || ++m_mfj998CableSteps > 12) {
+    // Nor asked for again while the radio's status for it is on its way.
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    if (!m_mfj998CableConfigure || (int(request.field) == m_mfj998CableField && nowMs - m_mfj998CableAskedMs < 1500)
+        || ++m_mfj998CableSteps > 12) {
         return;
     }
+    m_mfj998CableField = int(request.field);
+    m_mfj998CableAskedMs = nowMs;
     if (m_radioModel.requestUsbCable(request) == ReceiveDispatch::Dispatched && request.field != Field::Type) {
         m_radioModel.requestUsbCableStatus();  // the radio pushes no status for serial settings
     }

@@ -1175,7 +1175,8 @@ void Mfj998Connection::pollStep()
         // goes kWakeToFrameMs after the 00 without waiting for it.
         m_pollState = PollState::WaitReply;
         const quint32 gen = m_sendGen;
-        QTimer::singleShot(Mfj998::kWakeToFrameMs, Qt::PreciseTimer, this, [this, gen]() { sendInWindow(gen); });
+        QTimer::singleShot(m_viaRadio ? kRadioWakeToFrameMs : Mfj998::kWakeToFrameMs, Qt::PreciseTimer, this,
+                           [this, gen]() { sendInWindow(gen); });
         return;
     }
     m_pollState = PollState::WaitWake;

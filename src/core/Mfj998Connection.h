@@ -151,7 +151,10 @@ private:
     bool m_fixedGapWake = false;
     Mfj998RadioCableDevice* m_radioDevice = nullptr;
     // Wake byte sent to FA received, over the radio link: logged every kDelayLogEvery.
-    static constexpr int kDelayLogEvery = 50;
+    static constexpr int kDelayLogEvery = 20;
+    // Over the radio the two writes do not keep their spacing: the middle of
+    // the tuner's 30-80 ms window leaves room both ways.
+    static constexpr int kRadioWakeToFrameMs = 55;
     int m_delayN = 0;
     qint64 m_delaySum = 0, m_delayMin = 0, m_delayMax = 0;
     int m_delayNoFa = 0;
