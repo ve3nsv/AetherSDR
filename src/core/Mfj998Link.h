@@ -43,6 +43,7 @@ public:
     void setReadsEnabled(bool on);
     void setControlAllowed(bool on);
     void setFixedGapWake(bool on);
+    void setOneMessageWake(bool on);
     void setTransmitting(bool on);
     void setRadioTune(bool on);
 

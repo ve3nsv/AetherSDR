@@ -121,6 +121,11 @@ void Mfj998Link::setControlAllowed(bool on)
     call([on](Mfj998Connection* e) { e->setControlAllowed(on); });
 }
 
+void Mfj998Link::setOneMessageWake(bool on)
+{
+    call([on](Mfj998Connection* e) { e->setOneMessageWake(on); });
+}
+
 void Mfj998Link::setFixedGapWake(bool on)
 {
     call([on](Mfj998Connection* e) { e->setFixedGapWake(on); });

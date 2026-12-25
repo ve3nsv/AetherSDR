@@ -277,6 +277,16 @@ void Mfj998Connection::setFixedGapWake(bool on)
     }
 }
 
+void Mfj998Connection::setOneMessageWake(bool on)
+{
+    if (on != m_oneMessageWake) {
+        m_oneMessageWake = on;
+        m_delayN = m_delayNoFa = 0;
+        m_delaySum = 0;
+        qCInfo(lcMfj998).noquote() << "MFJ-998: one-message wake" << (on ? "on (reads)" : "off");
+    }
+}
+
 void Mfj998Connection::radioCableData(const QByteArray& bytes)
 {
     if (m_radioDevice && m_viaRadio) {
@@ -1178,6 +1188,17 @@ void Mfj998Connection::pollStep()
     // The decoder is not reset: a power record's tail may still be arriving.
     m_pollAwake = false;
     m_wakeSentMs = m_clock.elapsed();
+    if (m_oneMessageWake && !m_pollQueue.first().write) {
+        if (lineBusy()) {
+            m_pollState = PollState::Gap;
+            m_stepTimer->start(Mfj998::kFaToFrameMs);
+            return;
+        }
+        m_wakePrefix = QByteArray(kOneMessageWakeBytes, '\0');
+        m_pollState = PollState::WaitReply;
+        sendInWindow(m_sendGen);
+        return;
+    }
     m_port->write(QByteArray(1, '\0'));
     const bool radioCommand = m_viaRadio && m_pollQueue.first().write;  // waits for FA first
     if (fixedGap() && !radioCommand) {
@@ -1212,8 +1233,9 @@ void Mfj998Connection::sendInWindow(quint32 gen)
         return;
     }
     Op& op = m_pollQueue.first();
+    const QByteArray prefix = std::exchange(m_wakePrefix, QByteArray());
     const qint64 sinceWake = m_clock.elapsed() - m_wakeSentMs;
-    if (lineBusy() && sinceWake + 2 <= Mfj998::kFrameLatestMs) {
+    if (prefix.isEmpty() && lineBusy() && sinceWake + 2 <= Mfj998::kFrameLatestMs) {
         QTimer::singleShot(2, Qt::PreciseTimer, this, [this, gen]() { sendInWindow(gen); });
         return;
     }
@@ -1282,8 +1304,8 @@ void Mfj998Connection::sendInWindow(quint32 gen)
                                    << (head.hot ? (head.write ? "(on the air) -" : "read-back (on the air) -") : "-")
                                    << head.frame.toHex(' ').toUpper();
     }
-    m_port->write(head.frame);
-    m_stepTimer->start(replyWaitMs(head));
+    m_port->write(prefix + head.frame);
+    m_stepTimer->start(replyWaitMs(head) + int(prefix.size()) * 2 + (prefix.isEmpty() ? 0 : 3));
 }
 
 // How long the op waits for its reply: longer for the relay-stepping writes.

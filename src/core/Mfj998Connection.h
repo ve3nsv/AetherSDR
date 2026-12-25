@@ -72,7 +72,10 @@ public:
     bool viaRadio() const { return m_viaRadio; }
     // Prototype: the fixed-gap wake on a serial port too (always on over the radio).
     void setFixedGapWake(bool on);
-    bool fixedGap() const { return m_viaRadio || m_fixedGapWake; }
+    bool fixedGap() const { return m_viaRadio || m_fixedGapWake || m_oneMessageWake; }
+    // Prototype: a read's wake byte, padding 00s and frame go in one write.
+    // The serial line makes the gap. Commands keep the fixed-gap wake.
+    void setOneMessageWake(bool on);
     void close();
     bool isOpen() const;
     // "COM12 (4800 8N1)", or the port and why it is not open.
@@ -149,6 +152,9 @@ signals:
 private:
     bool m_viaRadio = false;
     bool m_fixedGapWake = false;
+    bool m_oneMessageWake = false;
+    QByteArray m_wakePrefix;  // 00s that go in front of the next frame
+    static constexpr int kOneMessageWakeBytes = 21;  // 44 ms at 4800 baud
     Mfj998RadioCableDevice* m_radioDevice = nullptr;
     // Wake byte sent to FA received, over the radio link: logged every kDelayLogEvery.
     static constexpr int kDelayLogEvery = 20;

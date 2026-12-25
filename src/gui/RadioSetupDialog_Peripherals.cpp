@@ -1632,6 +1632,11 @@ void RadioSetupDialog::buildMfj998Options(PeripheralDeviceUi& ui)
            "as it does over Radio USB. The log shows the time from the wake byte to the tuner's answer."),
         saved.fixedGapWake, [](Mfj998Settings& s, bool on) { s.fixedGapWake = on; });
     fixedGap->setObjectName(QStringLiteral("mfj998FixedGapWake"));
+    auto* oneMessage = addCheck(tr("Prototype: send a read's wake bytes and command as one message"),
+        tr("For testing. A read goes as 21 wake bytes followed by the command, in one write, so the serial "
+           "line makes the gap. Commands are sent as with the fixed-time switch."),
+        saved.oneMessageWake, [](Mfj998Settings& s, bool on) { s.oneMessageWake = on; });
+    oneMessage->setObjectName(QStringLiteral("mfj998OneMessageWake"));
 
     // The serial speed is fixed: 4800 8N1, the tuner's default.
     auto* serialLine = new QLabel(tr("Serial: 4800 baud, 8 data bits, no parity, 1 stop bit; DTR and RTS on. "

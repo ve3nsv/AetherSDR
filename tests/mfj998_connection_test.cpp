@@ -1249,7 +1249,18 @@ void testFixedGapSerial()
     r.unkey();
 }
 
-void testRadioLink(int oneWayMs, int jitterMs)
+// The one-message wake on a local port: reads go as 00s + frame in one write.
+void testOneMessageSerial()
+{
+    Rig r;
+    r.conn->setOneMessageWake(true);
+    report("one message on a serial port: the tuner is read", r.idleRead());
+    report("one message on a serial port: a C step is carried out and read back",
+           r.control(C::CUp) == QLatin1String("accepted") && r.done(QStringLiteral("C up")) && r.last().value("ok").toBool()
+           && r.tuner->cSteps == 13, r.last().value("result").toString());
+}
+
+void testRadioLink(int oneWayMs, int jitterMs, bool oneMessage = false)
 {
     Mfj998Connection conn;
     FakeTuner tuner;
@@ -1273,8 +1284,10 @@ void testRadioLink(int oneWayMs, int jitterMs)
         const QByteArray bytes = tuner.readAll();
         QTimer::singleShot(delay(toConnAt), Qt::PreciseTimer, &conn, [&conn, bytes]() { conn.radioCableData(bytes); });
     });
+    conn.setOneMessageWake(oneMessage);
     conn.openRadioCable(QStringLiteral("TEST"));
-    const QString tag = QStringLiteral("radio link %1 ms each way, jitter %2: ").arg(oneWayMs).arg(jitterMs);
+    const QString tag = QStringLiteral("radio link %1 ms each way, jitter %2%3: ")
+                            .arg(oneWayMs).arg(jitterMs).arg(oneMessage ? QStringLiteral(", one message") : QString());
     QElapsedTimer t;
     t.start();
     const bool read = waitFor([&]() {
@@ -1346,6 +1359,9 @@ int main(int argc, char** argv)
     testRadioLink(20, 10);
     testRadioLink(60, 30);
     testRadioLink(150, 60);
+    testOneMessageSerial();
+    testRadioLink(60, 30, true);
+    testRadioLink(150, 60, true);
     report("no message shows protocol bytes", g_messageWithBytes.isEmpty(), g_messageWithBytes);
     std::printf("%s\n", g_failed ? "FAILED" : "ALL PASSED");
     return g_failed ? 1 : 0;
