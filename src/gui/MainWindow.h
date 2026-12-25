@@ -733,6 +733,12 @@ private:
     void wireModemAudioCompletion(); // MainWindow_Wiring.cpp
     void wireMeters();              // MainWindow_Wiring.cpp
     void wireMfj998();              // MainWindow_Mfj998.cpp
+    void mfj998ConnectRadioCable(const QString& serial);
+    void mfj998ForgetRadioCable();
+    void mfj998CheckRadioCable(const QString& serial);
+    QString m_mfj998RadioCable;     // the radio USB cable wanted for the tuner (prototype)
+    bool m_mfj998CableConfigure{false};
+    int m_mfj998CableSteps{0};
     void wireSpotSubsystem();       // MainWindow_Spots.cpp
     // RadioSession precursors (#3351 Phase 2c / #3445) — MainWindow_Session.cpp
     void wireDiscovery();

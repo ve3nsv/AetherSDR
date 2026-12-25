@@ -9,15 +9,50 @@
 #include "Mfj998Protocol.h"
 
 #include <QElapsedTimer>
+#include <QIODevice>
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
 #include <QVector>
 
-class QIODevice;
 class QTimer;
 
 namespace AetherSDR {
+
+// The radio's passthrough USB cable as a device: bytes written leave as
+// bytesToRadio(), bytes the radio reports come in through feed().
+class Mfj998RadioCableDevice : public QIODevice {
+    Q_OBJECT
+public:
+    explicit Mfj998RadioCableDevice(QObject* parent = nullptr) : QIODevice(parent) {}
+    bool isSequential() const override { return true; }
+    qint64 bytesAvailable() const override { return m_in.size() + QIODevice::bytesAvailable(); }
+    void feed(const QByteArray& bytes)
+    {
+        m_in.append(bytes);
+        emit readyRead();
+    }
+
+signals:
+    void bytesToRadio(const QByteArray& bytes);
+
+protected:
+    qint64 readData(char* data, qint64 maxSize) override
+    {
+        const qint64 n = qMin<qint64>(maxSize, m_in.size());
+        memcpy(data, m_in.constData(), size_t(n));
+        m_in.remove(0, int(n));
+        return n;
+    }
+    qint64 writeData(const char* data, qint64 size) override
+    {
+        emit bytesToRadio(QByteArray(data, int(size)));
+        return size;
+    }
+
+private:
+    QByteArray m_in;
+};
 
 class Mfj998Connection : public QObject {
     Q_OBJECT
@@ -29,6 +64,12 @@ public:
     // Tests: use an already-open device in place of a serial port (no
     // socket or pty). The connection takes ownership; nothing reopens it.
     void openDevice(QIODevice* device, const QString& name);
+    // Prototype: the tuner on the radio's passthrough USB cable. Read only
+    // (every command is refused, "radiousb"). A frame goes a fixed time after
+    // its wake byte without waiting for FA, which arrives a network trip later.
+    void openRadioCable(const QString& cableSerial);
+    void radioCableData(const QByteArray& bytes);
+    bool viaRadio() const { return m_viaRadio; }
     void close();
     bool isOpen() const;
     // "COM12 (4800 8N1)", or the port and why it is not open.
@@ -100,8 +141,16 @@ signals:
     void connectionFailed(const QString& errorString);
     // A request refused (Mfj998Link's asynchronous requests): the reason code.
     void refused(const QString& reason);
+    void radioCableWrite(const QByteArray& bytes);
 
 private:
+    bool m_viaRadio = false;
+    Mfj998RadioCableDevice* m_radioDevice = nullptr;
+    // Wake byte sent to FA received, over the radio link: logged every kDelayLogEvery.
+    static constexpr int kDelayLogEvery = 50;
+    int m_delayN = 0;
+    qint64 m_delaySum = 0, m_delayMin = 0, m_delayMax = 0;
+    int m_delayNoFa = 0;
     void onReadyRead();
     void tryOpen();
     void portOpened();  // logging, signals and polling once m_port is open

@@ -3770,6 +3770,8 @@ void MainWindow::wireRadioSetupDialogSignals(RadioSetupDialog* dlg, const QStrin
     // practice — the dialog emits it for serial-port, FlexControl, Ulanzi-dial,
     // and HID-encoder edits. The Ulanzi/HID branches below run regardless of
     // HAVE_SERIALPORT because those backends exist on all platforms (#3257).
+    connect(dlg, &RadioSetupDialog::mfj998RadioCableRequested, this, &MainWindow::mfj998ConnectRadioCable);
+    connect(dlg, &RadioSetupDialog::mfj998RadioCableForgotten, this, &MainWindow::mfj998ForgetRadioCable);
     connect(dlg, &RadioSetupDialog::lpMeterPollIntervalChanged, this, [this](int ms) {
         m_appletPanel->lpMeterApplet()->setPollIntervalMs(ms);
     });

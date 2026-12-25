@@ -385,6 +385,9 @@ Mfj998Applet::Mfj998Applet(QWidget* parent)
 
 QString Mfj998Applet::refusalText(const QString& reason) const
 {
+    if (reason == QLatin1String("radiousb")) {
+        return tr("The tuner is on the radio's USB port (prototype): it is read only there.");
+    }
     if (reason == QLatin1String("nocontrol")) {
         return tr("Tuner control is off. Turn it on in Radio Setup, Peripherals, MFJ-998.");
     }

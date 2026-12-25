@@ -1230,6 +1230,61 @@ void testLateBytes()
 
 }  // namespace
 
+// The tuner on the radio's passthrough cable: every byte takes oneWayMs each
+// way (plus up to jitterMs), in order. Read only.
+void testRadioLink(int oneWayMs, int jitterMs)
+{
+    Mfj998Connection conn;
+    FakeTuner tuner;
+    conn.setReadsEnabled(true);
+    conn.setControlAllowed(true);
+    conn.setTuneAllowed(true);
+    QElapsedTimer clock;
+    clock.start();
+    qint64 toTunerAt = 0, toConnAt = 0;
+    quint32 seed = 12345;
+    auto delay = [&](qint64& lastAt) {
+        seed = seed * 1664525u + 1013904223u;
+        const qint64 at = qMax(lastAt, clock.elapsed() + oneWayMs + (jitterMs ? int((seed >> 16) % uint(jitterMs + 1)) : 0));
+        lastAt = at;
+        return int(at - clock.elapsed());
+    };
+    QObject::connect(&conn, &Mfj998Connection::radioCableWrite, &tuner, [&](const QByteArray& bytes) {
+        QTimer::singleShot(delay(toTunerAt), Qt::PreciseTimer, &tuner, [&tuner, bytes]() { tuner.write(bytes); });
+    });
+    QObject::connect(&tuner, &QIODevice::readyRead, &conn, [&]() {
+        const QByteArray bytes = tuner.readAll();
+        QTimer::singleShot(delay(toConnAt), Qt::PreciseTimer, &conn, [&conn, bytes]() { conn.radioCableData(bytes); });
+    });
+    conn.openRadioCable(QStringLiteral("TEST"));
+    const QString tag = QStringLiteral("radio link %1 ms each way, jitter %2: ").arg(oneWayMs).arg(jitterMs);
+    QElapsedTimer t;
+    t.start();
+    const bool read = waitFor([&]() {
+        const QJsonObject lc = conn.snapshot().value("lc").toObject();
+        return lc.value("cPf").toInt(-1) == 186 && lc.contains("ampRelay");
+    }, 40000);
+    report(qPrintable(tag + "the tuner is read"), read, QStringLiteral("%1 ms").arg(t.elapsed()));
+    std::printf("       first full read in %lld ms\n", static_cast<long long>(t.elapsed()));
+    QString why;
+    report(qPrintable(tag + "commands are refused"),
+           !conn.requestControl(C::CUp, 0, &why) && why == QLatin1String("radiousb")
+           && !conn.requestTune(&why) && why == QLatin1String("radiousb")
+           && !conn.requestBypass(&why) && why == QLatin1String("radiousb")
+           && tuner.count(0x02) + tuner.count(0x03) + tuner.count(0x05) + tuner.count(0x06) + tuner.count(0x21) == 0, why);
+    // On the air: power reports and the tune's start and end still arrive.
+    conn.setTransmitting(true);
+    conn.setRadioTune(true);
+    tuner.setRf(true, 95);
+    const bool power = waitFor([&]() { return conn.snapshot().value("live").toObject().value("watts").toDouble() > 9.0; }, 5000);
+    report(qPrintable(tag + "power is reported on the air"), power, QString::number(conn.snapshot().value("live").toObject().value("watts").toDouble()));
+    tuner.setRf(false);
+    conn.setRadioTune(false);
+    conn.setTransmitting(false);
+    waitMs(1500 + 4 * oneWayMs);
+    conn.close();
+}
+
 int main(int argc, char** argv)
 {
     QCoreApplication app(argc, argv);
@@ -1258,6 +1313,10 @@ int main(int argc, char** argv)
     testCloseMidCommand();
     testLateBytes();
     testFirmware();
+    testRadioLink(5, 5);
+    testRadioLink(20, 10);
+    testRadioLink(60, 30);
+    testRadioLink(150, 60);
     report("no message shows protocol bytes", g_messageWithBytes.isEmpty(), g_messageWithBytes);
     std::printf("%s\n", g_failed ? "FAILED" : "ALL PASSED");
     return g_failed ? 1 : 0;

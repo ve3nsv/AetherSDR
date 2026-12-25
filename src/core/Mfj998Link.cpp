@@ -27,6 +27,11 @@ Mfj998Link::Mfj998Link(QObject* parent)
     }, Qt::QueuedConnection);
     connect(m_engine, &Mfj998Connection::connectionFailed, this, &Mfj998Link::connectionFailed, Qt::QueuedConnection);
     connect(m_engine, &Mfj998Connection::refused, this, &Mfj998Link::refused, Qt::QueuedConnection);
+    connect(m_engine, &Mfj998Connection::radioCableWrite, this, [this](const QByteArray& bytes) {
+        if (!m_radioCable.isEmpty()) {
+            emit radioCableWrite(m_radioCable, bytes);
+        }
+    }, Qt::QueuedConnection);
     m_snapshot = m_engine->snapshot();
 }
 
@@ -74,14 +79,30 @@ QString Mfj998Link::description() const
     return d.isEmpty() ? (m_portName.isEmpty() ? QStringLiteral("no serial port set") : m_portName) : d;
 }
 
+void Mfj998Link::openRadioCable(const QString& cableSerial)
+{
+    m_radioCable = cableSerial;
+    m_portName = QStringLiteral("Radio USB %1").arg(cableSerial);
+    call([cableSerial](Mfj998Connection* e) { e->openRadioCable(cableSerial); });
+}
+
+void Mfj998Link::radioCableData(const QByteArray& bytes)
+{
+    if (!m_radioCable.isEmpty()) {
+        call([bytes](Mfj998Connection* e) { e->radioCableData(bytes); });
+    }
+}
+
 void Mfj998Link::open(const QString& portName)
 {
+    m_radioCable.clear();
     m_portName = portName;
     call([portName](Mfj998Connection* e) { e->open(portName); });
 }
 
 void Mfj998Link::close()
 {
+    m_radioCable.clear();
     call([](Mfj998Connection* e) { e->close(); });
 }
 

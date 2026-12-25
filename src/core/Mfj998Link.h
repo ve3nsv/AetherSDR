@@ -30,6 +30,10 @@ public:
     void shutdown();
 
     void open(const QString& portName);
+    // Prototype: the tuner on the radio's passthrough USB cable (read only).
+    void openRadioCable(const QString& cableSerial);
+    void radioCableData(const QByteArray& bytes);
+    QString radioCable() const { return m_radioCable; }
     void close();
     bool isOpen() const { return m_open; }
     QString description() const;
@@ -54,6 +58,7 @@ signals:
     void statusChanged(const QJsonObject& snapshot);
     void connectionFailed(const QString& errorString);
     void refused(const QString& reason);
+    void radioCableWrite(const QString& cableSerial, const QByteArray& bytes);
 
 private:
     template <typename F>
@@ -62,6 +67,7 @@ private:
     Mfj998Connection* m_engine = nullptr;
     QJsonObject m_snapshot;
     QString m_portName;
+    QString m_radioCable;  // non-empty while the radio's cable is the link
     bool m_open = false;
 };
 

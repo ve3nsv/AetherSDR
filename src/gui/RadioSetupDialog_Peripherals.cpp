@@ -2972,14 +2972,86 @@ QWidget* RadioSetupDialog::buildPeripheralsTab()
             QStringLiteral("4800 8N1"), QString(), QString(), QString());
         ui->serialOnly = true;
         ui->isConnected = [this]() { return m_mfj998->isOpen(); };
-        ui->disconnectNow = [this]() { m_mfj998->close(); };
+        ui->disconnectNow = [this]() {
+            emit mfj998RadioCableForgotten();
+            m_mfj998->close();
+        };
         ui->connectNetwork = [](const QString&, quint16) {};
         ui->connectSerial = [this](const QString& port) {
+            emit mfj998RadioCableForgotten();
             Mfj998Settings::load().applyTo(*m_mfj998);
             m_mfj998->open(port);
         };
+        // Prototype: the tuner on the radio's passthrough USB cable (read only).
+        ui->connectRadioCable = [this](const QString& serial) {
+            Mfj998Settings::load().applyTo(*m_mfj998);
+            emit mfj998RadioCableRequested(serial);
+        };
+        ui->radioCables = [this]() {
+            QVector<QPair<QString, QString>> choices;
+            if (!m_model) {
+                return choices;
+            }
+            const auto& cables = m_model->usbCableModel().cables();
+            for (auto it = cables.cbegin(); it != cables.cend(); ++it) {
+                // Bit, BCD and LDPA cables drive other equipment.
+                if (it->type != QLatin1String("cat") && it->type != QLatin1String("passthrough")) {
+                    continue;
+                }
+                const QString label = it->name.isEmpty()
+                    ? QStringLiteral("%1 [%2]").arg(it.key(), it->type.toUpper())
+                    : QStringLiteral("%1 — %2 [%3]").arg(it.key(), it->name, it->type.toUpper());
+                choices.append({it.key(), it->present ? label : tr("%1 (unplugged)").arg(label)});
+            }
+            return choices;
+        };
+        ui->radioCableReported = [this](const QString& serial) {
+            return m_model && m_model->usbCableModel().cables().contains(serial);
+        };
+        ui->radioUsbUnavailableReason = [this, u = ui.get()]() {
+            return u->radioCables().isEmpty()
+                ? tr("The radio reports no CAT or passthrough USB cable for the MFJ-998.")
+                : QString();
+        };
+        ui->confirmRadioCable = [this](const QString& serial) {
+            if (!m_model) {
+                return true;
+            }
+            const auto& cables = m_model->usbCableModel().cables();
+            const auto it = cables.constFind(serial);
+            if (it == cables.constEnd()) {
+                return true;  // it waits for the radio
+            }
+            if (it->type == QLatin1String("passthrough") && it->speed == Mfj998::kBaud && it->dataBits == 8
+                && it->parity == QLatin1String("none") && it->stopBits == 1
+                && it->flowControl == QLatin1String("none")) {
+                return true;
+            }
+            const QString name = it->name.isEmpty() ? serial
+                                                    : QStringLiteral("%1 (%2)").arg(serial, it->name);
+            CanonMessageBox box(tr("Use This USB Cable?"),
+                                tr("Set USB cable %1 on the radio to passthrough at 4800 8N1 "
+                                   "for the MFJ-998?").arg(name),
+                                this);
+            box.setObjectName(QStringLiteral("mfj998RadioCableConfirm"));
+            box.setInformativeText(
+                tr("Its %1 settings on the radio will be replaced, and it stays in passthrough "
+                   "after you disconnect. Equipment that takes band data from this cable will "
+                   "stop getting it. Choose this only if the MFJ-998 is the device on this "
+                   "cable.").arg(it->type.toUpper()));
+            auto* cancel = box.addButton(tr("Cancel"), CanonMessageBox::Role::Reject);
+            cancel->setObjectName(QStringLiteral("mfj998RadioCableCancel"));
+            auto* apply = box.addButton(tr("Set to Passthrough"), CanonMessageBox::Role::Destructive);
+            apply->setObjectName(QStringLiteral("mfj998RadioCableApply"));
+            box.setDefaultButton(cancel);
+            box.exec();
+            return box.clickedButton() == apply;
+        };
         ui->description = [this]() { return m_mfj998->description(); };
-        ui->afterRemoval = [this]() { m_mfj998->close(); };
+        ui->afterRemoval = [this]() {
+            emit mfj998RadioCableForgotten();
+            m_mfj998->close();
+        };
         buildSerialNetworkDevice(*ui, detailStack, refresh, serialReseeds);
         buildMfj998Options(*ui);
     }

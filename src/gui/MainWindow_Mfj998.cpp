@@ -10,6 +10,9 @@
 #include "core/Mfj998Settings.h"
 #include "models/RadioModel.h"
 #include "models/TransmitModel.h"
+#include "models/UsbCableModel.h"
+
+#include <QTimer>
 
 namespace AetherSDR {
 
@@ -92,12 +95,117 @@ void MainWindow::wireMfj998()
         m_mfj998Conn.requestControl(c, v);
     });
 
+    // Prototype: the tuner on the radio's passthrough USB cable. The link's
+    // bytes go out as cable writes and come back as passthrough data.
+    connect(&m_mfj998Conn, &Mfj998Link::radioCableWrite, this,
+            [this](const QString& serial, const QByteArray& bytes) {
+        m_radioModel.requestUsbCableWrite(serial, bytes);
+    });
+    auto& cables = m_radioModel.usbCableModel();
+    connect(&cables, &UsbCableModel::passthroughDataReceived, this,
+            [this](const QString& serial, const QByteArray& bytes) {
+        if (serial == m_mfj998Conn.radioCable()) {
+            m_mfj998Conn.radioCableData(bytes);
+        }
+    });
+    const auto check = [this](const QString& serial) { mfj998CheckRadioCable(serial); };
+    connect(&cables, &UsbCableModel::cableAdded, this, check);
+    connect(&cables, &UsbCableModel::cableChanged, this, check);
+    // A type change removes and re-adds the cable in one call: read it a turn later.
+    connect(&cables, &UsbCableModel::cableRemoved, this, [this, check](const QString& serial) {
+        QTimer::singleShot(0, this, [check, serial] { check(serial); });
+    });
+
     const Mfj998Settings settings = Mfj998Settings::load();
     settings.applyTo(m_mfj998Conn);
     applet->setSnapshot(m_mfj998Conn.snapshot());
-    if (!settings.serialPort.isEmpty()
-        && PeripheralSettings::autoConnect(QString::fromLatin1(Mfj998Settings::kAutoConnectId))) {
+    if (!PeripheralSettings::autoConnect(QString::fromLatin1(Mfj998Settings::kAutoConnectId))) {
+        return;
+    }
+    const QString group = QString::fromLatin1(Mfj998Settings::kGroup);
+    if (PeripheralSettings::deviceString(group, "ConnectionMode", "Serial") == QLatin1String("Radio")) {
+        // Saved: opened once the radio reports the cable ready, never configured here.
+        m_mfj998RadioCable = PeripheralSettings::deviceString(group, "RadioCable");
+        m_mfj998CableConfigure = false;
+        mfj998CheckRadioCable(m_mfj998RadioCable);
+    } else if (!settings.serialPort.isEmpty()) {
         m_mfj998Conn.open(settings.serialPort);
+    }
+}
+
+// The operator pressed Connect for this cable (and agreed to its settings).
+void MainWindow::mfj998ConnectRadioCable(const QString& serial)
+{
+    m_mfj998Conn.close();
+    m_mfj998RadioCable = serial;
+    m_mfj998CableConfigure = true;
+    m_mfj998CableSteps = 0;
+    mfj998CheckRadioCable(serial);
+}
+
+void MainWindow::mfj998ForgetRadioCable()
+{
+    m_mfj998RadioCable.clear();
+    m_mfj998CableConfigure = false;
+}
+
+// Opens the link when the wanted cable is plugged in as passthrough 4800 8N1;
+// closes it when it no longer is. Settings are changed one at a time, only
+// after the operator's Connect, and never changed back.
+void MainWindow::mfj998CheckRadioCable(const QString& serial)
+{
+    if (serial.isEmpty() || serial != m_mfj998RadioCable) {
+        return;
+    }
+    const auto& cables = m_radioModel.usbCableModel().cables();
+    const auto it = cables.constFind(serial);
+    const bool linked = m_mfj998Conn.radioCable() == serial;
+    if (it == cables.constEnd() || !it->present) {
+        if (linked) {
+            m_mfj998Conn.close();
+        }
+        return;
+    }
+    using Field = UsbCableRequest::Field;
+    UsbCableRequest request{serial, -1, Field::Type, QStringLiteral("passthrough")};
+    bool ready = false;
+    if (it->type != QLatin1String("passthrough")) {
+        // Type first: changing it resets the speed.
+    } else if (it->speed != Mfj998::kBaud) {
+        request.field = Field::SerialSpeed;
+        request.value = Mfj998::kBaud;
+    } else if (it->dataBits != 8) {
+        request.field = Field::DataBits;
+        request.value = 8;
+    } else if (it->parity != QLatin1String("none")) {
+        request.field = Field::Parity;
+        request.value = QStringLiteral("none");
+    } else if (it->stopBits != 1) {
+        request.field = Field::StopBits;
+        request.value = 1;
+    } else if (it->flowControl != QLatin1String("none")) {
+        request.field = Field::FlowControl;
+        request.value = QStringLiteral("none");
+    } else {
+        ready = true;
+    }
+    if (ready) {
+        m_mfj998CableConfigure = false;
+        if (!linked) {
+            m_mfj998Conn.openRadioCable(serial);
+        }
+        return;
+    }
+    if (linked) {
+        m_mfj998Conn.close();  // another program changed the cable
+        return;
+    }
+    // A setting the radio does not take is not asked for without end.
+    if (!m_mfj998CableConfigure || ++m_mfj998CableSteps > 12) {
+        return;
+    }
+    if (m_radioModel.requestUsbCable(request) == ReceiveDispatch::Dispatched && request.field != Field::Type) {
+        m_radioModel.requestUsbCableStatus();  // the radio pushes no status for serial settings
     }
 }
 
